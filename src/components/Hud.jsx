@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { attachHud } from '../game/engine.js';
+import React, { useEffect, useRef, useState } from 'react';
+import { attachHud, lock, IS_TOUCH } from '../game/engine.js';
 import GunIcon from './GunIcon.jsx';
 
 function Crosshair({ ui }) {
@@ -89,37 +89,104 @@ function KillFeed({ feed }) {
   );
 }
 
-function Health({ hp }) {
+function TacticalGear({ helmet, vest, backpack, bagWeight = 0, maxCap = 180 }) {
+  const helmNames = ['Không mũ', 'Mũ Lv.1 (-30%)', 'Mũ Lv.2 (-40%)', 'Mũ Lv.3 (-55%)'];
+  const vestNames = ['Không giáp', 'Giáp Lv.1 (-30%)', 'Giáp Lv.2 (-40%)', 'Giáp Lv.3 (-55%)'];
+  const bagNames = ['Túi cơ bản', 'Balo Lv.1 (180)', 'Balo Lv.2 (250)', 'Balo Lv.3 (320)'];
+
+  const pct = Math.min(100, Math.round((bagWeight / maxCap) * 100));
+
+  return (
+    <div className="flex flex-col gap-1.5 mb-2">
+      {/* 3 Gear Badges */}
+      <div className="flex items-center gap-2">
+        <div className={`panel slant flex items-center gap-1.5 px-2 py-0.5 text-xs ${helmet > 0 ? 'border-l-2 border-amber-400 bg-slate-900/90' : 'opacity-60'}`}>
+          <span className="text-[13px]">🪖</span>
+          <span className="font-bold text-white/90">{helmNames[helmet] || helmNames[0]}</span>
+        </div>
+        <div className={`panel slant flex items-center gap-1.5 px-2 py-0.5 text-xs ${vest > 0 ? 'border-l-2 border-sky-400 bg-slate-900/90' : 'opacity-60'}`}>
+          <span className="text-[13px]">🛡️</span>
+          <span className="font-bold text-white/90">{vestNames[vest] || vestNames[0]}</span>
+        </div>
+        <div className={`panel slant flex items-center gap-1.5 px-2 py-0.5 text-xs ${backpack > 0 ? 'border-l-2 border-emerald-400 bg-slate-900/90' : 'opacity-60'}`}>
+          <span className="text-[13px]">🎒</span>
+          <span className="font-bold text-white/90">{bagNames[backpack] || bagNames[1]}</span>
+        </div>
+      </div>
+      {/* Backpack capacity bar */}
+      <div className="flex items-center gap-2 text-[10px] text-white/70">
+        <span>Balo: {bagWeight}/{maxCap}</span>
+        <div className="h-1.5 w-32 bg-black/60 rounded overflow-hidden">
+          <div className={`h-full ${pct > 85 ? 'bg-red-500' : pct > 60 ? 'bg-amber-400' : 'bg-emerald-400'}`} style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MedicalQuickBar({ meds = {} }) {
+  const list = [
+    { key: '7', id: 'bandage', name: 'Băng gạc', count: meds.bandage || 0, icon: '🩹', col: 'text-white' },
+    { key: '8', id: 'firstaid', name: 'First Aid', count: meds.firstaid || 0, icon: '💉', col: 'text-emerald-400' },
+    { key: '9', id: 'medkit', name: 'Medkit', count: meds.medkit || 0, icon: '📦', col: 'text-green-500' },
+    { key: '0', id: 'energy', name: 'Tăng lực', count: meds.energy || 0, icon: '⚡', col: 'text-sky-300' }
+  ];
+
+  return (
+    <div className="flex items-center gap-1.5 mt-2">
+      {list.map(m => (
+        <div key={m.key} className={`panel slant flex items-center gap-1 px-2 py-0.5 text-xs ${m.count > 0 ? 'bg-black/70' : 'opacity-40'}`}>
+          <span className="rounded bg-white/20 px-1 py-0.2 text-[10px] font-bold text-white">{m.key}</span>
+          <span className="text-[12px]">{m.icon}</span>
+          <span className={`font-bold ${m.col}`}>{m.count}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Health({ hp, helmet, vest, backpack, bagWeight, maxCap, meds }) {
   const col = hp > 50 ? 'from-emerald-300 to-emerald-600' : hp > 25 ? 'from-amber-200 to-amber-500' : 'from-red-400 to-red-700';
   return (
-    <div className="pointer-events-none absolute bottom-5 left-5 z-10 w-80 font-display">
+    <div className="pointer-events-none absolute bottom-5 left-5 z-10 w-88 font-display">
+      <TacticalGear helmet={helmet} vest={vest} backpack={backpack} bagWeight={bagWeight} maxCap={maxCap} />
       <div className="mb-1 flex items-end gap-2 txt-shadow"><b className="text-4xl leading-none">{hp}</b><span className="mb-1 text-sm tracking-widest text-white/70">MÁU</span></div>
       <div className="panel slant h-4 overflow-hidden p-[3px]">
         <div className={`h-full bg-gradient-to-b ${col} transition-[width] duration-200`} style={{ width: `${hp}%` }} />
       </div>
+      <MedicalQuickBar meds={meds} />
     </div>
   );
 }
 
 function Inventory({ ui }) {
   return (
-    <div className="pointer-events-none absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 gap-2 font-display">
-      {ui.slots.map((s, i) => {
-        const on = i === ui.cur;
-        return (
-          <div key={i} className={`panel slant relative h-[62px] w-[122px] px-3 pt-1 transition-all ${on ? '-translate-y-2 !bg-slate-700/80' : 'opacity-70'}`} style={{ boxShadow: on && s ? `0 0 16px ${s.col}66` : undefined }}>
-            <div className="flex justify-between text-xs"><b className="text-white/60">{i + 1}</b><span className="text-white/80">{s ? `${s.mag}/${s.res}` : ''}</span></div>
-            {s ? <GunIcon id={s.id} color={s.col} className="mx-auto h-8" /> : <div className="pt-3 text-center text-xs tracking-widest text-white/30">TRỐNG</div>}
-            {s && <div className="text-center text-[11px] font-bold tracking-wider" style={{ color: s.col }}>{s.name}</div>}
-            {s && <div className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: s.col }} />}
-          </div>
-        );
-      })}
+    <div className="pointer-events-none absolute bottom-5 left-1/2 z-10 flex flex-col items-center gap-1 -translate-x-1/2 font-display">
+      <div className="flex gap-2">
+        {ui.slots.map((s, i) => {
+          const on = i === ui.cur;
+          return (
+            <div key={i} className={`panel slant relative h-[62px] w-[122px] px-3 pt-1 transition-all ${on ? '-translate-y-2 !bg-slate-700/80 border-t border-gold' : 'opacity-70'}`} style={{ boxShadow: on && s ? `0 0 16px ${s.col}66` : undefined }}>
+              <div className="flex justify-between text-xs"><b className="text-white/60">{i + 1}</b><span className="text-white/80">{s ? `${s.mag}/${s.res}` : ''}</span></div>
+              {s ? <GunIcon id={s.id} color={s.col} className="mx-auto h-8" /> : <div className="pt-3 text-center text-xs tracking-widest text-white/30">TRỐNG</div>}
+              {s && <div className="text-center text-[11px] font-bold tracking-wider" style={{ color: s.col }}>{s.name}</div>}
+              {s && <div className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: s.col }} />}
+            </div>
+          );
+        })}
+      </div>
+      <div className={`${IS_TOUCH ? 'hidden' : 'flex'} items-center gap-3 text-[11px] text-white/70`}>
+        <span>[G] Vứt súng</span>
+        <span>•</span>
+        <span>[V] Đổi ngắm ({ui.scope?.toUpperCase() || 'X1'})</span>
+        <span>•</span>
+        <span>[F] Lái xe</span>
+      </div>
     </div>
   );
 }
 
-function Ammo({ w }) {
+function Ammo({ w, scope = 'x1' }) {
   return (
     <div className="pointer-events-none absolute bottom-5 right-5 z-10 text-right font-display txt-shadow">
       {w ? (
@@ -128,7 +195,11 @@ function Ammo({ w }) {
             <b className={`text-6xl leading-none ${w.mag === 0 ? 'text-red-400' : ''}`}>{w.mag}</b>
             <span className="mb-1 text-2xl text-white/60">/ {w.res}</span>
           </div>
-          <div className="text-lg font-bold tracking-widest" style={{ color: w.col }}>{w.name} <span className="text-sm text-white/60">· {w.rarName}</span></div>
+          <div className="flex items-center justify-end gap-2 text-lg font-bold tracking-widest" style={{ color: w.col }}>
+            <span>{w.name}</span>
+            <span className="rounded bg-black/60 px-1.5 py-0.5 text-xs text-amber-300 border border-amber-400/40">[{scope.toUpperCase()}]</span>
+            <span className="text-sm text-white/60">· {w.rarName}</span>
+          </div>
           {w.reloading && <div className="animate-pulse text-sm tracking-[.3em] text-gold">ĐANG NẠP ĐẠN...</div>}
           {!w.reloading && w.mag === 0 && w.res === 0 && <div className="text-sm tracking-widest text-red-400">HẾT ĐẠN</div>}
         </>
@@ -136,6 +207,23 @@ function Ammo({ w }) {
         <div className="panel slant px-5 py-2 text-lg tracking-widest text-gold">TAY KHÔNG – TÌM SÚNG!</div>
       )}
     </div>
+  );
+}
+
+function Grenade({ n = 0, aim }) {
+  return (
+    <>
+      <div className="pointer-events-none absolute bottom-[96px] right-5 z-10 flex items-center gap-2 font-display txt-shadow">
+        <span className="rounded bg-black/55 px-2 py-0.5 text-xs tracking-widest text-white/70">[Q] LỰU ĐẠN</span>
+        <b className={`text-2xl ${n ? 'text-lime-300' : 'text-white/30'}`}>💣 {n}</b>
+      </div>
+      {aim != null && (
+        <div className="pointer-events-none absolute left-1/2 top-[62%] z-10 -translate-x-1/2 text-center font-display txt-shadow">
+          <div className={`text-3xl font-bold ${aim < 1.5 ? 'animate-pulse text-red-400' : 'text-orange-300'}`}>{aim.toFixed(1)}s</div>
+          <div className="text-xs tracking-widest text-white/80">THẢ ĐỂ NÉM · GIỮ LÂU = NỔ SỚM HƠN</div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -187,20 +275,79 @@ function Effects({ ui }) {
 }
 
 export default function Hud({ ui }) {
+  const [isLocked, setIsLocked] = useState(!!document.pointerLockElement);
+  // scale the HUD with screen height (phones in landscape are ~360-430px tall)
+  const calcScale = () => Math.min(1, Math.max(0.5, innerHeight / (IS_TOUCH ? 820 : 900)));
+  const [scale, setScale] = useState(calcScale);
+  useEffect(() => { const f = () => setScale(calcScale()); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
+
+  useEffect(() => {
+    const handleLockChange = () => {
+      setIsLocked(!!document.pointerLockElement);
+    };
+    document.addEventListener('pointerlockchange', handleLockChange);
+    return () => document.removeEventListener('pointerlockchange', handleLockChange);
+  }, []);
+
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 select-none">
-      <Effects ui={ui} />
-      <Minimap />
-      <TopBar ui={ui} />
-      <KillFeed feed={ui.feed} />
-      <Crosshair ui={ui} />
-      <Hints ui={ui} />
-      <Prompt p={ui.prompt} />
-      {ui.phase === 'ground' && <><Health hp={ui.hp} /><Inventory ui={ui} /><Ammo w={ui.weapon} /></>}
-      {ui.phase !== 'ground' && <Health hp={ui.hp} />}
-      {ui.msg && <div key={ui.msg.id} className="anim-msg absolute left-1/2 top-[16%] z-10 font-display text-2xl font-bold tracking-wide txt-shadow">{ui.msg.text}</div>}
-      {ui.outside && <div className="absolute left-1/2 top-[30%] z-10 -translate-x-1/2 animate-pulse font-display text-2xl font-bold tracking-widest text-sky-300 txt-shadow">⚠ BẠN ĐANG Ở NGOÀI VÒNG BO</div>}
-      {ui.banner && <div key={ui.banner.id} className="anim-banner absolute left-1/2 top-[64%] z-10 font-display text-3xl font-bold tracking-[.2em] text-gold txt-shadow">{ui.banner.text}</div>}
+    <div className="absolute inset-0 z-10 select-none">
+      {/* Click-to-lock full screen overlay when playing but pointer is not locked */}
+      {ui.screen === 'playing' && !isLocked && !IS_TOUCH && (
+        <div
+          onClick={lock}
+          className="pointer-events-auto absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/40 backdrop-blur-[2px] cursor-pointer"
+        >
+          <div className="panel slant animate-pulse flex flex-col items-center gap-2 border-2 border-gold px-8 py-4">
+            <span className="text-3xl">🖱️</span>
+            <div className="font-display text-2xl font-bold tracking-widest text-gold txt-shadow">
+              NHẤP CHUỘT ĐỂ KHÓA MÀN HÌNH VÀO TRẬN
+            </div>
+            <div className="text-xs tracking-wider text-white/80">
+              (Chuột sẽ ăn theo góc quay nhân vật PUBG · Nhấn [ESC] để mở chuột)
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="pointer-events-none absolute inset-0"><Effects ui={ui} /></div>
+      <div className="pointer-events-none absolute inset-0" style={{ zoom: scale }}>
+        <Minimap />
+        <TopBar ui={ui} />
+        <KillFeed feed={ui.feed} />
+        <Crosshair ui={ui} />
+        <Hints ui={ui} />
+        <Prompt p={ui.prompt} />
+        {ui.phase === 'ground' && (
+          <>
+            <Health
+              hp={ui.hp}
+              helmet={ui.helmet}
+              vest={ui.vest}
+              backpack={ui.backpack}
+              bagWeight={ui.bagWeight}
+              maxCap={ui.maxCap}
+              meds={ui.meds}
+            />
+            <Inventory ui={ui} />
+            <Ammo w={ui.weapon} scope={ui.scope} />
+            <Grenade n={ui.grenades} aim={ui.nadeAim} />
+          </>
+        )}
+        {ui.phase !== 'ground' && (
+          <Health
+            hp={ui.hp}
+            helmet={ui.helmet}
+            vest={ui.vest}
+            backpack={ui.backpack}
+            bagWeight={ui.bagWeight}
+            maxCap={ui.maxCap}
+            meds={ui.meds}
+          />
+        )}
+        {ui.msg && <div key={ui.msg.id} className="anim-msg absolute left-1/2 top-[16%] z-10 font-display text-2xl font-bold tracking-wide txt-shadow">{ui.msg.text}</div>}
+        {ui.outside && <div className="absolute left-1/2 top-[30%] z-10 -translate-x-1/2 animate-pulse font-display text-2xl font-bold tracking-widest text-sky-300 txt-shadow">⚠ BẠN ĐANG Ở NGOÀI VÒNG BO</div>}
+        {ui.banner && <div key={ui.banner.id} className="anim-banner absolute left-1/2 top-[64%] z-10 font-display text-3xl font-bold tracking-[.2em] text-gold txt-shadow">{ui.banner.text}</div>}
+      </div>
     </div>
   );
 }
