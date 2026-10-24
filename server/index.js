@@ -4,7 +4,7 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import db from './db.js';
+import { initDb, one } from './db.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -15,32 +15,31 @@ const io = new Server(server, {
   }
 });
 
-const JWT_SECRET = 'school_royale_secret_key_2026';
-const PORT = 3001;
+const JWT_SECRET = process.env.JWT_SECRET || 'school_royale_secret_key_2026';
+const PORT = Number(process.env.PORT || 3001);
 
 app.use(cors());
 app.use(express.json());
 
 // ========================== AUTH API ==========================
-app.post('/api/register', (req, res) => {
+app.post('/api/register', async (req, res) => {
   const { username, password, nickname } = req.body;
   if (!username || !password || !nickname) {
     return res.status(400).json({ error: 'Vui lòng điền đầy đủ tài khoản, mật khẩu và tên nhân vật!' });
   }
 
   try {
-    const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(username.trim().toLowerCase());
+    const existing = await one('SELECT id FROM users WHERE username = $1', [username.trim().toLowerCase()]);
     if (existing) {
       return res.status(400).json({ error: 'Tài khoản này đã tồn tại!' });
     }
 
     const hashedPassword = bcrypt.hashSync(password, 10);
-    const insert = db.prepare(`
+    const user = await one(`
       INSERT INTO users (username, password, nickname)
-      VALUES (?, ?, ?)
-    `).run(username.trim().toLowerCase(), hashedPassword, nickname.trim());
-
-    const user = db.prepare('SELECT id, username, nickname, level, coins, kills, wins, matches FROM users WHERE id = ?').get(insert.lastInsertRowid);
+      VALUES ($1, $2, $3)
+      RETURNING id, username, nickname, level, coins, kills, wins, matches
+    `, [username.trim().toLowerCase(), hashedPassword, nickname.trim()]);
     const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, { expiresIn: '7d' });
 
     res.json({ token, user });
@@ -50,14 +49,14 @@ app.post('/api/register', (req, res) => {
   }
 });
 
-app.post('/api/login', (req, res) => {
+app.post('/api/login', async (req, res) => {
   const { username, password } = req.body;
   if (!username || !password) {
     return res.status(400).json({ error: 'Vui lòng nhập tên đăng nhập và mật khẩu!' });
   }
 
   try {
-    const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username.trim().toLowerCase());
+    const user = await one('SELECT * FROM users WHERE username = $1', [username.trim().toLowerCase()]);
     if (!user) {
       return res.status(400).json({ error: 'Tài khoản hoặc mật khẩu không chính xác!' });
     }
@@ -77,14 +76,14 @@ app.post('/api/login', (req, res) => {
   }
 });
 
-app.get('/api/me', (req, res) => {
+app.get('/api/me', async (req, res) => {
   const authHeader = req.headers.authorization;
   if (!authHeader) return res.status(401).json({ error: 'Chưa xác thực' });
 
   try {
     const token = authHeader.split(' ')[1];
     const decoded = jwt.verify(token, JWT_SECRET);
-    const user = db.prepare('SELECT id, username, nickname, level, exp, coins, kills, wins, matches FROM users WHERE id = ?').get(decoded.id);
+    const user = await one('SELECT id, username, nickname, level, exp, coins, kills, wins, matches FROM users WHERE id = $1', [decoded.id]);
     if (!user) return res.status(404).json({ error: 'Không tìm thấy người dùng' });
     res.json({ user });
   } catch {
@@ -383,8 +382,12 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => {
+// connect to PostgreSQL (creating the db/tables if needed) before accepting players
+initDb().then(() => server.listen(PORT, () => {
   console.log(`===================================================`);
   console.log(`🚀 School Royale Multiplayer Server running at: http://localhost:${PORT}`);
   console.log(`===================================================`);
+})).catch(err => {
+  console.error('❌ Không kết nối được PostgreSQL – kiểm tra PG_* trong file .env và PostgreSQL đã chạy chưa.', err.message);
+  process.exit(1);
 });

@@ -1,6 +1,13 @@
 import { io } from 'socket.io-client';
 
-const SERVER_URL = 'http://localhost:3001';
+// same host as the page, so phones on the LAN (http://192.168.x.x:5173) reach the server too
+const SERVER_URL = import.meta.env.VITE_SERVER_URL || `${location.protocol}//${location.hostname}:3001`;
+
+// fetch wrapper: a network failure means the game server isn't reachable
+async function api(path, opts) {
+  try { return await fetch(`${SERVER_URL}${path}`, opts); }
+  catch (e) { throw new Error('Không kết nối được máy chủ game (' + SERVER_URL + '). Hãy chạy "npm run dev" hoặc "npm run server".'); }
+}
 
 export const socket = io(SERVER_URL, {
   autoConnect: false,
@@ -25,7 +32,7 @@ function notifyAuth() {
 }
 
 export async function loginUser(username, password) {
-  const res = await fetch(`${SERVER_URL}/api/login`, {
+  const res = await api('/api/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password })
@@ -45,7 +52,7 @@ export async function loginUser(username, password) {
 }
 
 export async function registerUser(username, password, nickname) {
-  const res = await fetch(`${SERVER_URL}/api/register`, {
+  const res = await api('/api/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password, nickname })
@@ -69,7 +76,7 @@ export async function checkLoginSession() {
   if (!token) return null;
 
   try {
-    const res = await fetch(`${SERVER_URL}/api/me`, {
+    const res = await api('/api/me', {
       headers: { Authorization: `Bearer ${token}` }
     });
     if (!res.ok) {

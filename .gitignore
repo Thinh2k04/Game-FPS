@@ -4,3 +4,6 @@ dist
 
 # local database (player accounts)
 server/*.db*
+
+# secrets
+.env
