@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { attachHud, lock, IS_TOUCH } from '../game/engine.js';
+import { attachHud, lock, IS_TOUCH, touchButton } from '../game/engine.js';
 import GunIcon from './GunIcon.jsx';
 
 function Crosshair({ ui }) {
@@ -54,18 +54,84 @@ function TopBar({ ui }) {
   );
 }
 
-function Minimap() {
-  const mini = useRef(null), wind = useRef(null);
-  useEffect(() => { attachHud(mini.current, wind.current); return () => attachHud(null, null); }, []);
+function Minimap({ mapOpen, onOpenCustomizer }) {
+  const mini = useRef(null), wind = useRef(null), bigMapRef = useRef(null);
+  useEffect(() => {
+    attachHud(mini.current, wind.current, bigMapRef.current);
+    return () => attachHud(null, null, null);
+  }, [mapOpen]);
+
   return (
     <>
       <canvas ref={wind} className="pointer-events-none absolute inset-0 z-0 h-full w-full" />
-      <div className="pointer-events-none absolute right-4 top-4 z-10">
-        <div className="relative rounded-full p-1 shadow-[0_0_20px_rgba(0,0,0,.6)]" style={{ background: 'linear-gradient(135deg,#ffd24a,#6b5200)' }}>
-          <canvas ref={mini} width={170} height={170} className="block h-[170px] w-[170px] rounded-full bg-black" />
+      {/* Radar minimap in top right corner */}
+      <div
+        onClick={() => touchButton('map', true)}
+        className="pointer-events-auto absolute right-3 top-3 z-10 cursor-pointer transition-transform hover:scale-105 active:scale-95"
+        title="Nhấp để phóng to / thu nhỏ bản đồ (hoặc nhấn phím M)"
+      >
+        <div className={`relative rounded-full p-1 shadow-[0_0_20px_rgba(0,0,0,.6)] transition-all ${mapOpen ? 'ring-2 ring-gold' : ''}`} style={{ background: 'linear-gradient(135deg,#ffd24a,#6b5200)' }}>
+          <canvas ref={mini} width={170} height={170} className="block h-[130px] w-[130px] sm:h-[160px] sm:w-[160px] rounded-full bg-black/90 shadow-inner" />
           <div className="absolute left-1/2 top-1 -translate-x-1/2 font-display text-xs font-bold text-white txt-shadow">N</div>
+          <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 rounded bg-black/75 px-1.5 py-0.2 font-display text-[9px] font-bold text-amber-300">
+            {mapOpen ? 'ĐÓNG [M]' : 'BẢN ĐỒ [M]'}
+          </div>
         </div>
       </div>
+      {onOpenCustomizer && (
+        <button
+          onClick={onOpenCustomizer}
+          title="Tùy biến vị trí phím Mobile HUD"
+          className="pointer-events-auto absolute right-[145px] sm:right-[180px] top-4 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-yellow-500/50 bg-black/60 backdrop-blur-md text-yellow-400 font-display text-xs font-black uppercase tracking-wider shadow-lg active:scale-95 transition hover:bg-yellow-400 hover:text-black"
+        >
+          <span>⚙️</span>
+          <span className="hidden sm:inline">CÀI PHÍM</span>
+        </button>
+      )}
+
+      {/* Full Screen Big Map (PUBG Military Map) */}
+      {mapOpen && (
+        <div
+          onClick={() => touchButton('map', true)}
+          className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex flex-col items-center p-5 rounded-3xl border-2 border-yellow-500/60 bg-zinc-950/95 shadow-2xl max-w-[95vw] max-h-[92vh]"
+          >
+            {/* Header info bar */}
+            <div className="flex items-center justify-between w-full mb-3 border-b border-white/10 pb-2">
+              <div className="flex items-center gap-3">
+                <span className="text-xl">🗺️</span>
+                <div>
+                  <h3 className="font-display font-black text-lg text-yellow-400 tracking-wider uppercase">
+                    BẢN ĐỒ TÁC CHIẾN ERANGEL (64KM²)
+                  </h3>
+                  <div className="text-[11px] text-zinc-400">
+                    Mũi tên vàng: Bạn · Vòng trắng: Bo hiện tại · Vòng xanh: Bo tiếp theo · Hộp đỏ: Thính Airdrop
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => touchButton('map', true)}
+                className="px-4 py-1.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-black text-xs uppercase tracking-wider transition active:scale-95 shadow-md shadow-yellow-500/30"
+              >
+                ĐÓNG BẢN ĐỒ [M]
+              </button>
+            </div>
+
+            {/* Tactical High-Resolution Map Canvas */}
+            <div className="relative rounded-2xl overflow-hidden border-2 border-white/20 shadow-inner bg-slate-900">
+              <canvas
+                ref={bigMapRef}
+                width={600}
+                height={600}
+                className="w-[340px] h-[340px] sm:w-[500px] sm:h-[500px] md:w-[560px] md:h-[560px] block"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -148,10 +214,10 @@ function MedicalQuickBar({ meds = {} }) {
 function Health({ hp, helmet, vest, backpack, bagWeight, maxCap, meds }) {
   const col = hp > 50 ? 'from-emerald-300 to-emerald-600' : hp > 25 ? 'from-amber-200 to-amber-500' : 'from-red-400 to-red-700';
   return (
-    <div className="pointer-events-none absolute bottom-5 left-5 z-10 w-88 font-display">
+    <div className="pointer-events-none absolute bottom-3 sm:bottom-5 left-3 sm:left-5 z-10 w-64 sm:w-88 font-display">
       <TacticalGear helmet={helmet} vest={vest} backpack={backpack} bagWeight={bagWeight} maxCap={maxCap} />
-      <div className="mb-1 flex items-end gap-2 txt-shadow"><b className="text-4xl leading-none">{hp}</b><span className="mb-1 text-sm tracking-widest text-white/70">MÁU</span></div>
-      <div className="panel slant h-4 overflow-hidden p-[3px]">
+      <div className="mb-1 flex items-end gap-2 txt-shadow"><b className="text-3xl sm:text-4xl leading-none">{hp}</b><span className="mb-1 text-xs sm:text-sm tracking-widest text-white/70">MÁU</span></div>
+      <div className="panel slant h-3.5 sm:h-4 overflow-hidden p-[2px] sm:p-[3px]">
         <div className={`h-full bg-gradient-to-b ${col} transition-[width] duration-200`} style={{ width: `${hp}%` }} />
       </div>
       <MedicalQuickBar meds={meds} />
@@ -188,23 +254,23 @@ function Inventory({ ui }) {
 
 function Ammo({ w, scope = 'x1' }) {
   return (
-    <div className="pointer-events-none absolute bottom-5 right-5 z-10 text-right font-display txt-shadow">
+    <div className="pointer-events-none absolute bottom-4 sm:bottom-5 right-4 sm:right-5 z-10 text-right font-display txt-shadow">
       {w ? (
         <>
-          <div className="flex items-end justify-end gap-2">
-            <b className={`text-6xl leading-none ${w.mag === 0 ? 'text-red-400' : ''}`}>{w.mag}</b>
-            <span className="mb-1 text-2xl text-white/60">/ {w.res}</span>
+          <div className="flex items-end justify-end gap-1.5 sm:gap-2">
+            <b className={`text-4xl sm:text-6xl leading-none ${w.mag === 0 ? 'text-red-400' : ''}`}>{w.mag}</b>
+            <span className="mb-0.5 sm:mb-1 text-lg sm:text-2xl text-white/60">/ {w.res}</span>
           </div>
-          <div className="flex items-center justify-end gap-2 text-lg font-bold tracking-widest" style={{ color: w.col }}>
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 text-sm sm:text-lg font-bold tracking-wider sm:tracking-widest" style={{ color: w.col }}>
             <span>{w.name}</span>
-            <span className="rounded bg-black/60 px-1.5 py-0.5 text-xs text-amber-300 border border-amber-400/40">[{scope.toUpperCase()}]</span>
-            <span className="text-sm text-white/60">· {w.rarName}</span>
+            <span className="rounded bg-black/60 px-1 py-0.2 sm:px-1.5 sm:py-0.5 text-[10px] sm:text-xs text-amber-300 border border-amber-400/40">[{scope.toUpperCase()}]</span>
+            <span className="text-xs sm:text-sm text-white/60">· {w.rarName}</span>
           </div>
-          {w.reloading && <div className="animate-pulse text-sm tracking-[.3em] text-gold">ĐANG NẠP ĐẠN...</div>}
-          {!w.reloading && w.mag === 0 && w.res === 0 && <div className="text-sm tracking-widest text-red-400">HẾT ĐẠN</div>}
+          {w.reloading && <div className="animate-pulse text-xs sm:text-sm tracking-[.2em] sm:tracking-[.3em] text-gold">ĐANG NẠP ĐẠN...</div>}
+          {!w.reloading && w.mag === 0 && w.res === 0 && <div className="text-xs sm:text-sm tracking-widest text-red-400">HẾT ĐẠN</div>}
         </>
       ) : (
-        <div className="panel slant px-5 py-2 text-lg tracking-widest text-gold">TAY KHÔNG – TÌM SÚNG!</div>
+        <div className="panel slant px-4 py-1.5 sm:px-5 sm:py-2 text-sm sm:text-lg tracking-widest text-gold">TAY KHÔNG – TÌM SÚNG!</div>
       )}
     </div>
   );
@@ -221,6 +287,28 @@ function Grenade({ n = 0, aim }) {
         <div className="pointer-events-none absolute left-1/2 top-[62%] z-10 -translate-x-1/2 text-center font-display txt-shadow">
           <div className={`text-3xl font-bold ${aim < 1.5 ? 'animate-pulse text-red-400' : 'text-orange-300'}`}>{aim.toFixed(1)}s</div>
           <div className="text-xs tracking-widest text-white/80">THẢ ĐỂ NÉM · GIỮ LÂU = NỔ SỚM HƠN</div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Vehicle({ ui }) {
+  return (
+    <>
+      {ui.carNear && !ui.prompt && (
+        <div className="pointer-events-none absolute left-1/2 top-[58%] z-10 -translate-x-1/2">
+          <div className="panel slant flex items-center gap-3 px-5 py-2 font-display">
+            <kbd className="rounded bg-white px-3 py-0.5 text-lg font-bold text-black shadow-[0_3px_0_#999]">F</kbd>
+            <span className="text-lg font-bold tracking-widest text-sky-300">🚗 LÁI XE</span>
+          </div>
+        </div>
+      )}
+      {ui.driving && ui.speed != null && (
+        <div className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2 text-center font-display txt-shadow">
+          <div className="text-6xl font-bold leading-none">{ui.speed}</div>
+          <div className="text-xs tracking-[.4em] text-white/70">KM/H</div>
+          <div className="mt-1 text-[11px] tracking-widest text-white/60">[W/S] GA · LÙI &nbsp; [A/D] LÁI &nbsp; [SPACE] PHANH &nbsp; [F] XUỐNG</div>
         </div>
       )}
     </>
@@ -274,10 +362,10 @@ function Effects({ ui }) {
   );
 }
 
-export default function Hud({ ui }) {
+export default function Hud({ ui, onOpenCustomizer }) {
   const [isLocked, setIsLocked] = useState(!!document.pointerLockElement);
-  // scale the HUD with screen height (phones in landscape are ~360-430px tall)
-  const calcScale = () => Math.min(1, Math.max(0.5, innerHeight / (IS_TOUCH ? 820 : 900)));
+  // scale the HUD nicely: for mobile landscape, maintain a clean readable scale without stretching
+  const calcScale = () => Math.min(1, Math.max(0.72, innerHeight / (IS_TOUCH ? 500 : 900)));
   const [scale, setScale] = useState(calcScale);
   useEffect(() => { const f = () => setScale(calcScale()); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
 
@@ -309,14 +397,17 @@ export default function Hud({ ui }) {
         </div>
       )}
 
+      {/* cinematic vignette */}
+      <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.38) 100%)' }} />
       <div className="pointer-events-none absolute inset-0"><Effects ui={ui} /></div>
       <div className="pointer-events-none absolute inset-0" style={{ zoom: scale }}>
-        <Minimap />
+        <Minimap mapOpen={ui.mapOpen} onOpenCustomizer={onOpenCustomizer} />
         <TopBar ui={ui} />
         <KillFeed feed={ui.feed} />
         <Crosshair ui={ui} />
         <Hints ui={ui} />
         <Prompt p={ui.prompt} />
+        <Vehicle ui={ui} />
         {ui.phase === 'ground' && (
           <>
             <Health

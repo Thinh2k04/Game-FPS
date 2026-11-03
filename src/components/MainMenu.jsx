@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { startMatch } from '../game/engine.js';
+import { startMatch, setDefaultView } from '../game/engine.js';
+import { Arsenal, Career, Leaderboard } from './LobbyPanels.jsx';
 import Settings from './Settings.jsx';
+import NexusPortal from './NexusPortal.jsx';
 import { socket, authState, logoutUser } from '../network.js';
 
-export default function MainMenu() {
+export default function MainMenu({ onOpenCustomizer, onBackToPortal }) {
   const [cfg, setCfg] = useState(false);
   const [party, setParty] = useState(null);
   const [inviteName, setInviteName] = useState('');
@@ -12,7 +14,13 @@ export default function MainMenu() {
   const [notification, setNotification] = useState(null);
   const [invitation, setInvitation] = useState(null);
   const [selectedMap, setSelectedMap] = useState('Erangel 64km²');
-  const [selectedPerspective, setSelectedPerspective] = useState('FPP');
+  const [selectedPerspective, setSelectedPerspective] = useState(() => localStorage.getItem('sr-view') || 'TPP');
+  const [tab, setTab] = useState('play');
+  // fit the lobby on short (phone landscape) and narrow screens
+  const fit = () => Math.min(1, Math.max(0.5, Math.min(innerHeight / 760, innerWidth / 1280)));
+  const [zoom, setZoom] = useState(fit);
+  useEffect(() => { const f = () => setZoom(fit()); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
+  useEffect(() => { setDefaultView(selectedPerspective); localStorage.setItem('sr-view', selectedPerspective); }, [selectedPerspective]);
 
   const user = authState.user;
 
@@ -81,7 +89,7 @@ export default function MainMenu() {
   const isLeader = party?.leaderId === socket.id;
 
   return (
-    <div className="absolute inset-0 z-40 flex flex-col justify-between bg-gradient-to-t from-black/90 via-transparent to-black/80 p-8 select-none overflow-hidden">
+    <div className="absolute inset-0 z-40 flex flex-col justify-between bg-gradient-to-t from-black/90 via-transparent to-black/80 p-8 select-none overflow-hidden" style={{ zoom }}>
       {/* Top Header Bar: Tabs & User Stats Profile */}
       <div className="flex items-center justify-between z-10 w-full border-b border-white/10 pb-4">
         {/* Navigation Tabs (PLAY, CUSTOM, CAREER, ARSENAL) */}
@@ -94,10 +102,9 @@ export default function MainMenu() {
           </div>
 
           <nav className="flex items-center gap-6 text-sm font-black tracking-widest uppercase">
-            <button className="text-yellow-400 border-b-2 border-yellow-400 pb-1">TRẬN ĐẤU</button>
-            <button className="text-zinc-400 hover:text-white transition">KHO VŨ KHÍ</button>
-            <button className="text-zinc-400 hover:text-white transition">THÀNH TÍCH</button>
-            <button className="text-zinc-400 hover:text-white transition">BẢNG XẾP HẠNG</button>
+            {[['play', 'TRẬN ĐẤU'], ['arsenal', 'KHO VŨ KHÍ'], ['career', 'THÀNH TÍCH'], ['rank', 'BẢNG XẾP HẠNG'], ['nexus', '🎮 CỔNG GAME']].map(([k, label]) => (
+              <button key={k} onClick={() => setTab(k)} className={tab === k ? 'text-yellow-400 border-b-2 border-yellow-400 pb-1' : 'text-zinc-400 hover:text-white transition pb-1'}>{label}</button>
+            ))}
           </nav>
         </div>
 
@@ -142,8 +149,14 @@ export default function MainMenu() {
         </div>
       </div>
 
+      {tab === 'nexus' && <NexusPortal onOpenCustomizer={onOpenCustomizer} onClosePortal={() => setTab('play')} />}
+      {tab !== 'play' && (
+        <div className="z-10 flex min-h-0 flex-1 items-start justify-center py-6">
+          {tab === 'arsenal' ? <Arsenal /> : tab === 'career' ? <Career /> : <Leaderboard />}
+        </div>
+      )}
       {/* Main Center Area: 3D Atmosphere View & Squad Party */}
-      <div className="flex items-end justify-between w-full z-10 mb-6">
+      <div className={`flex items-end justify-between w-full z-10 mb-6 ${tab === 'play' ? '' : 'hidden'}`}>
         {/* Left Side: Game Mode Selector & Match Start Button */}
         <div className="flex flex-col items-start gap-4 max-w-lg">
           {/* Map & Perspective Selector */}
@@ -275,7 +288,7 @@ export default function MainMenu() {
       {/* Bottom Footer Info */}
       <div className="flex items-center justify-between text-xs text-zinc-500 font-medium z-10 border-t border-white/5 pt-4">
         <div>PUBG Battlegrounds · Bản đồ 64km² · Đồi núi · Sông ngòi · Xe UAZ lái phím [F]</div>
-        <div>Phím [W A S D] di chuyển · [Chuột Trái] Bắn · [Chuột Phải] Ngắm · [R] Nạp đạn</div>
+        <div>[WASD] Di chuyển · [Chuột] Bắn/Ngắm · [R] Nạp · [Q] Lựu đạn · [C] Ngồi · [Z] Nằm · [V] FPP/TPP · [M] Bản đồ</div>
       </div>
 
       {/* Notification Toast */}
@@ -309,7 +322,7 @@ export default function MainMenu() {
         </div>
       )}
 
-      {cfg && <Settings onClose={() => setCfg(false)} />}
+      {cfg && <Settings onClose={() => setCfg(false)} onOpenCustomizer={onOpenCustomizer} />}
     </div>
   );
 }

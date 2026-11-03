@@ -55,6 +55,18 @@ export async function initDb() {
       created_at TIMESTAMPTZ DEFAULT NOW(),
       UNIQUE (user_id, friend_id)
     );
+    CREATE TABLE IF NOT EXISTS matches (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      rank INTEGER NOT NULL,
+      kills INTEGER NOT NULL DEFAULT 0,
+      won BOOLEAN NOT NULL DEFAULT FALSE,
+      survived INTEGER NOT NULL DEFAULT 0,
+      exp_gain INTEGER NOT NULL DEFAULT 0,
+      coin_gain INTEGER NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS matches_user_idx ON matches (user_id, created_at DESC);
   `);
   console.log(`🗄️  PostgreSQL: ${config.user}@${config.host}:${config.port}/${config.database}`);
 }

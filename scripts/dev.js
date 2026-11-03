@@ -1,4 +1,4 @@
-// `npm run dev`: start the backend (API + socket.io + PostgreSQL, :3001) and the Vite frontend together.
+// `npm run dev`: start the backend (API + socket.io + PostgreSQL, :3002) and the Vite frontend together.
 // Output is prefixed per process; if either exits, both are stopped.
 import { spawn } from 'node:child_process';
 

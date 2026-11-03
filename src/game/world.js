@@ -6,7 +6,7 @@ import { MAP, EDGE, SEA, ROAD_W, ROADS, rng, fbm, smooth, terrainHeight, roadDis
 
 const CH = 400, NC = Math.ceil(EDGE * 2 / CH), LODS = [64, 32, 16, 8], LOD_D = [600, 1300, 2500];
 let VIEW = 3200;
-const VIEWS = { pine: 1250, broad: 1250, bush: 450, rock: 1500, near: 260 };
+const VIEWS = { pine: 1800, broad: 1800, bush: 800, rock: 2200, near: 350 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lin = c => c.map(v => Math.pow(v, 2.2));
 // natural, slightly desaturated palette (olive grass, straw, bare soil, grey-brown rock)
@@ -111,6 +111,15 @@ function coloredParts(parts) {
 export function createWorld({ scene, mat, TEX }) {
   // ---------- terrain ----------
   const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.grass, roughness: 0.95, metalness: 0 });
+  // break up texture tiling: blend the ground texture at two scales (6m and ~45m)
+  terrainMat.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+      #ifdef USE_MAP
+        vec4 t1 = texture2D(map, vUv), t2 = texture2D(map, vUv * 0.137 + 0.31);
+        vec4 texelColor = mapTexelToLinear(mix(t1, t2, 0.45) * vec4(1.1, 1.1, 1.1, 1.0));
+        diffuseColor *= texelColor;
+      #endif`);
+  };
   const chunks = [];
   for (let cj = 0; cj < NC; cj++) for (let ci = 0; ci < NC; ci++) {
     const x0 = -EDGE + ci * CH, z0 = -EDGE + cj * CH, g = buildTerrainGeo(x0, z0, LODS[3]);
@@ -159,7 +168,7 @@ export function createWorld({ scene, mat, TEX }) {
   // the sea follows the camera (snapped to whole texture tiles) so its edge is always lost in the fog
   const WS = 20160, WTILE = 28;
   waterNormal.repeat.set(WS / WTILE, WS / WTILE);
-  const waterMat = new THREE.MeshStandardMaterial({ color: 0x2a6a86, roughness: 0.1, metalness: 0.2, normalMap: waterNormal, normalScale: new THREE.Vector2(0.5, 0.5), transparent: true, opacity: 0.86 });
+  const waterMat = new THREE.MeshStandardMaterial({ color: 0x1f5a74, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.6, normalMap: waterNormal, normalScale: new THREE.Vector2(0.6, 0.6), transparent: true, opacity: 0.88 });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(WS, WS).rotateX(-Math.PI / 2), waterMat);
   water.position.y = SEA; water.renderOrder = 1; scene.add(water);
 
@@ -239,7 +248,7 @@ export function createWorld({ scene, mat, TEX }) {
       if (ch.ocean) continue;
       const lists = { pine: [], broad: [], bush: [], rock: [] };
       let hsum = 0, hn = 0;
-      for (let k = 0; k < 260; k++) {
+      for (let k = 0; k < 420; k++) {
         const x = ch.x0 + r() * CH, z = ch.z0 + r() * CH, roll = r(), keep = r(), sc = 0.75 + r() * 0.6, rot = r() * 6.283, tint = 0.85 + r() * 0.3;
         if (Math.abs(x) > MAP + 200 || Math.abs(z) > MAP + 200) continue;
         const h = terrainHeight(x, z);

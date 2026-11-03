@@ -1,10 +1,11 @@
+import { createDeck, canBeat, getCombination, findBotPlay } from './tienlen.js';
 import express from 'express';
 import http from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { initDb, one } from './db.js';
+import { initDb, one, query } from './db.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -16,7 +17,7 @@ const io = new Server(server, {
 });
 
 const JWT_SECRET = process.env.JWT_SECRET || 'school_royale_secret_key_2026';
-const PORT = Number(process.env.PORT || 3001);
+const PORT = Number(process.env.PORT || 3002);
 
 app.use(cors());
 app.use(express.json());
@@ -91,6 +92,104 @@ app.get('/api/me', async (req, res) => {
   }
 });
 
+// ========================== CAREER / LEADERBOARD API ==========================
+function authUser(req) {
+  const h = req.headers.authorization;
+  if (!h) return null;
+  try { return jwt.verify(h.split(' ')[1], JWT_SECRET); } catch { return null; }
+}
+const levelExp = lvl => 400 + (lvl - 1) * 250; // exp needed to go from lvl to lvl+1
+
+// record a finished match and pay out exp/coins (values are clamped server-side)
+app.post('/api/match', async (req, res) => {
+  const auth = authUser(req);
+  if (!auth) return res.status(401).json({ error: 'Chưa đăng nhập' });
+  const rank = Math.max(1, Math.min(100, Math.round(Number(req.body.rank) || 99)));
+  const kills = Math.max(0, Math.min(60, Math.round(Number(req.body.kills) || 0)));
+  const survived = Math.max(0, Math.min(3600, Math.round(Number(req.body.survived) || 0)));
+  const won = rank === 1;
+  const expGain = 40 + kills * 35 + Math.max(0, 40 - rank) * 6 + Math.floor(survived / 10) + (won ? 300 : 0);
+  const coinGain = 20 + kills * 15 + (won ? 250 : rank <= 10 ? 60 : 0);
+  try {
+    const u = await one('SELECT id, level, exp FROM users WHERE id = $1', [auth.id]);
+    if (!u) return res.status(404).json({ error: 'Không tìm thấy người dùng' });
+    let level = u.level, exp = u.exp + expGain, levelUps = 0;
+    while (exp >= levelExp(level)) { exp -= levelExp(level); level++; levelUps++; }
+    await one('INSERT INTO matches (user_id, rank, kills, won, survived, exp_gain, coin_gain) VALUES ($1,$2,$3,$4,$5,$6,$7)', [u.id, rank, kills, won, survived, expGain, coinGain]);
+    const user = await one(`UPDATE users SET level = $2, exp = $3, coins = coins + $4, kills = kills + $5, wins = wins + $6, matches = matches + 1
+      WHERE id = $1 RETURNING id, username, nickname, level, exp, coins, kills, wins, matches`, [u.id, level, exp, coinGain, kills, won ? 1 : 0]);
+    res.json({ user, rewards: { exp: expGain, coins: coinGain, levelUps, nextLevelExp: levelExp(level) } });
+  } catch (err) {
+    console.error('Lỗi lưu trận:', err);
+    res.status(500).json({ error: 'Không lưu được kết quả trận' });
+  }
+});
+
+app.get('/api/leaderboard', async (req, res) => {
+  const by = req.query.by === 'kills' ? 'kills' : req.query.by === 'level' ? 'level' : 'wins';
+  try {
+    const { rows } = await query(`SELECT id, nickname, level, kills, wins, matches,
+      CASE WHEN matches > 0 THEN ROUND(kills::numeric / matches, 2) ELSE 0 END AS kd
+      FROM users ORDER BY ${by} DESC, kills DESC, id ASC LIMIT 50`);
+    res.json({ by, players: rows });
+  } catch (err) {
+    console.error('Lỗi bảng xếp hạng:', err);
+    res.status(500).json({ error: 'Không tải được bảng xếp hạng' });
+  }
+});
+
+app.get('/api/career', async (req, res) => {
+  const auth = authUser(req);
+  if (!auth) return res.status(401).json({ error: 'Chưa đăng nhập' });
+  try {
+    const user = await one('SELECT id, nickname, level, exp, coins, kills, wins, matches, created_at FROM users WHERE id = $1', [auth.id]);
+    const { rows: recent } = await query('SELECT rank, kills, won, survived, exp_gain, coin_gain, created_at FROM matches WHERE user_id = $1 ORDER BY created_at DESC LIMIT 15', [auth.id]);
+    const best = await one('SELECT MIN(rank) AS best_rank, MAX(kills) AS most_kills, COALESCE(SUM(survived),0) AS total_time FROM matches WHERE user_id = $1', [auth.id]);
+    res.json({ user, recent, best, nextLevelExp: levelExp(user.level) });
+  } catch (err) {
+    console.error('Lỗi thành tích:', err);
+    res.status(500).json({ error: 'Không tải được thành tích' });
+  }
+});
+
+
+// ========================== FRIENDS & ONLINE USERS API ==========================
+app.get('/api/friends', async (req, res) => {
+  const auth = authUser(req);
+  try {
+    // Lấy danh sách người dùng trong hệ thống (thực tế từ database)
+    const { rows: dbUsers } = await query('SELECT id, nickname, level, coins, kills, wins, matches FROM users LIMIT 20');
+    
+    // Ghép với trạng thái online hiện tại từ socket server
+    const onlineMap = new Map();
+    for (const [sId, u] of onlineUsers.entries()) {
+      if (u.userId) onlineMap.set(Number(u.userId), u);
+      if (u.nickname) onlineMap.set(u.nickname, u);
+    }
+
+    const friends = dbUsers.map(u => {
+      const isOnline = onlineMap.has(Number(u.id)) || onlineMap.has(u.nickname);
+      const onlineInfo = onlineMap.get(Number(u.id)) || onlineMap.get(u.nickname);
+      return {
+        id: u.id,
+        name: u.nickname,
+        level: u.level || 1,
+        coins: u.coins || 1000,
+        kills: u.kills || 0,
+        wins: u.wins || 0,
+        isOnline: !!isOnline,
+        status: isOnline ? (onlineInfo?.roomCode ? 'Đang trong trận' : 'Sảnh chờ') : 'Ngoại tuyến',
+        game: 'Đảo Sinh Tồn (Erangel 64km²)'
+      };
+    });
+
+    res.json({ friends, totalOnline: onlineUsers.size });
+  } catch (err) {
+    console.error('Lỗi lấy danh sách bạn bè:', err);
+    res.status(500).json({ error: 'Không lấy được danh sách bạn bè' });
+  }
+});
+
 // ========================== MATCH & LOBBY STATE ==========================
 // Squad / Party & Room Management
 const parties = new Map(); // partyId -> { leaderId, members: [{ socketId, userId, nickname, ready, isLeader }] }
@@ -115,6 +214,125 @@ function getOrCreateParty(socket, user) {
   return party;
 }
 
+
+// ========================== TIẾN LÊN MIỀN NAM ROOMS & SOCKETS ==========================
+const tlRooms = new Map(); // roomId -> { id, name, hostId, players: [{ socketId, userId, nickname, coins, cards: [], ready: bool, finishedRank: null }], state: 'waiting'|'playing', turnIdx: 0, lastPlay: null, lastPlayerId: null, passedIds: [] }
+
+function getCleanTlRoom(room) {
+  return {
+    id: room.id,
+    name: room.name,
+    hostId: room.hostId,
+    state: room.state,
+    turnIdx: room.turnIdx,
+    currentTurnSocketId: room.players[room.turnIdx]?.socketId || null,
+    lastPlay: room.lastPlay,
+    lastPlayerName: room.lastPlayerName,
+    passedCount: room.passedIds.length,
+    players: room.players.map(p => ({
+      socketId: p.socketId,
+      userId: p.userId,
+      nickname: p.nickname,
+      coins: p.coins,
+      cardCount: p.cards.length,
+      ready: p.ready,
+      finishedRank: p.finishedRank
+    }))
+  };
+}
+
+
+function checkAndRunBotTurn(roomId) {
+  const room = tlRooms.get(roomId);
+  if (!room || room.state !== 'playing') return;
+
+  const currentP = room.players[room.turnIdx];
+  if (!currentP || !currentP.isBot || currentP.cards.length === 0) return;
+
+  // Bot suy nghĩ 800ms - 1500ms tạo cảm giác tự nhiên như người thật
+  setTimeout(() => {
+    const activeRoom = tlRooms.get(roomId);
+    if (!activeRoom || activeRoom.state !== 'playing') return;
+    const bot = activeRoom.players[activeRoom.turnIdx];
+    if (!bot || !bot.isBot || bot.cards.length === 0) return;
+
+    const playCards = findBotPlay(bot.cards, activeRoom.lastPlay);
+
+    if (playCards && playCards.length > 0) {
+      // Bot đánh bài
+      const cardIds = playCards.map(c => c.id);
+      bot.cards = bot.cards.filter(c => !cardIds.includes(c.id));
+      activeRoom.lastPlay = playCards;
+      activeRoom.lastPlayerId = bot.socketId;
+      activeRoom.lastPlayerName = bot.nickname;
+      activeRoom.passedIds = [];
+
+      // Kiểm tra bot hết bài
+      if (bot.cards.length === 0) {
+        const finishedCount = activeRoom.players.filter(p => p.finishedRank !== null).length;
+        bot.finishedRank = finishedCount + 1;
+        const remaining = activeRoom.players.filter(p => p.finishedRank === null);
+        if (remaining.length <= 1) {
+          if (remaining.length === 1) remaining[0].finishedRank = activeRoom.players.length;
+          activeRoom.state = 'ended';
+          broadcastTlRoom(roomId);
+          return;
+        }
+      }
+
+      // Chuyển lượt kế tiếp
+      let nextIdx = (activeRoom.turnIdx + 1) % activeRoom.players.length;
+      while (activeRoom.players[nextIdx].cards.length === 0) {
+        nextIdx = (nextIdx + 1) % activeRoom.players.length;
+      }
+      activeRoom.turnIdx = nextIdx;
+      broadcastTlRoom(roomId);
+      checkAndRunBotTurn(roomId);
+    } else {
+      // Bot bỏ lượt
+      if (!activeRoom.passedIds.includes(bot.socketId)) {
+        activeRoom.passedIds.push(bot.socketId);
+      }
+
+      const activePlayers = activeRoom.players.filter(p => p.cards.length > 0);
+      if (activeRoom.passedIds.length >= activePlayers.length - 1) {
+        activeRoom.lastPlay = null;
+        activeRoom.lastPlayerId = null;
+        activeRoom.lastPlayerName = null;
+        activeRoom.passedIds = [];
+        const lastWinnerIdx = activeRoom.players.findIndex(p => p.socketId === activeRoom.lastPlayerId);
+        if (lastWinnerIdx !== -1 && activeRoom.players[lastWinnerIdx].cards.length > 0) {
+          activeRoom.turnIdx = lastWinnerIdx;
+        }
+      } else {
+        let nextIdx = (activeRoom.turnIdx + 1) % activeRoom.players.length;
+        while (activeRoom.players[nextIdx].cards.length === 0 || activeRoom.passedIds.includes(activeRoom.players[nextIdx].socketId)) {
+          nextIdx = (nextIdx + 1) % activeRoom.players.length;
+        }
+        activeRoom.turnIdx = nextIdx;
+      }
+      broadcastTlRoom(roomId);
+      checkAndRunBotTurn(roomId);
+    }
+  }, 1000);
+}
+
+function broadcastTlRoom(roomId) {
+  const room = tlRooms.get(roomId);
+  if (!room) return;
+  const cleanData = getCleanTlRoom(room);
+  
+  room.players.forEach(p => {
+    const s = io.sockets.sockets.get(p.socketId);
+    if (s) {
+      s.emit('tl:room_update', {
+        ...cleanData,
+        myCards: p.cards // Send private cards only to this player
+      });
+    }
+  });
+}
+
 // ========================== SOCKET.IO REALTIME ==========================
 io.on('connection', (socket) => {
   console.log(`[Socket] Kết nối mới: ${socket.id}`);
@@ -133,6 +351,239 @@ io.on('connection', (socket) => {
     onlineUsers.get(socket.id).partyId = party.id;
     socket.emit('party:update', party);
     io.emit('lobby:online_count', onlineUsers.size);
+  });
+
+
+  // -------- TIẾN LÊN: TẠO PHÒNG --------
+  socket.on('tl:create_room', ({ name, withBots }) => {
+    // Nếu chưa đăng ký onlineUsers thì tự tạo thông tin tạm
+    let user = onlineUsers.get(socket.id);
+    if (!user) {
+      user = { socketId: socket.id, userId: 'user_' + socket.id, nickname: 'ChiếnBinh' };
+      onlineUsers.set(socket.id, user);
+    }
+
+    const roomId = 'tl_' + Date.now().toString(36);
+    const room = {
+      id: roomId,
+      name: name || 'Bàn Đấu ' + (tlRooms.size + 1),
+      hostId: socket.id,
+      state: 'waiting',
+      players: [{
+        socketId: socket.id,
+        userId: user.userId,
+        nickname: user.nickname || 'ChiếnBinh',
+        coins: 1000,
+        cards: [],
+        ready: true,
+        isBot: false,
+        finishedRank: null
+      }],
+      turnIdx: 0,
+      lastPlay: null,
+      lastPlayerId: null,
+      lastPlayerName: null,
+      passedIds: []
+    };
+
+    // Nếu người chơi chọn Chơi Với Bot: Tự động thêm sẵn 3 bot máy vào phòng!
+    if (withBots) {
+      const botNames = ['Bot Thần Bài', 'Bot Đại Gia', 'Bot Sát Phạt'];
+      botNames.forEach((bName, i) => {
+        const bId = 'bot_' + Date.now() + '_' + i;
+        room.players.push({
+          socketId: bId,
+          userId: bId,
+          nickname: bName,
+          coins: 5000,
+          cards: [],
+          ready: true,
+          isBot: true,
+          finishedRank: null
+        });
+      });
+    }
+
+    tlRooms.set(roomId, room);
+    socket.join(roomId);
+    socket.emit('tl:room_created', roomId);
+    broadcastTlRoom(roomId);
+  });
+
+  // -------- TIẾN LÊN: VÀO PHÒNG / MỜI BẠN --------
+  socket.on('tl:join_room', ({ roomId }) => {
+    const user = onlineUsers.get(socket.id);
+    if (!user) return;
+    const room = tlRooms.get(roomId);
+    if (!room) return socket.emit('tl:error', 'Phòng không tồn tại hoặc đã giải tán!');
+    if (room.players.length >= 4) return socket.emit('tl:error', 'Phòng đã đủ 4 người chơi!');
+    if (room.state !== 'waiting') return socket.emit('tl:error', 'Ván bài đang diễn ra!');
+
+    const exists = room.players.some(p => p.socketId === socket.id);
+    if (!exists) {
+      room.players.push({
+        socketId: socket.id,
+        userId: user.userId,
+        nickname: user.nickname,
+        coins: 1000,
+        cards: [],
+        ready: false,
+        finishedRank: null
+      });
+    }
+    socket.join(roomId);
+    broadcastTlRoom(roomId);
+  });
+
+  // Mời bạn bè trực tuyến vào phòng đánh bài
+  socket.on('tl:invite_friend', ({ targetNickname, roomId }) => {
+    const sender = onlineUsers.get(socket.id);
+    if (!sender) return;
+    for (const [sId, u] of onlineUsers.entries()) {
+      if (u.nickname.toLowerCase() === targetNickname.trim().toLowerCase()) {
+        const targetSock = io.sockets.sockets.get(sId);
+        if (targetSock) {
+          targetSock.emit('tl:invitation_received', {
+            roomId,
+            inviterName: sender.nickname,
+            gameName: 'Tiến Lên Miền Nam'
+          });
+        }
+        break;
+      }
+    }
+  });
+
+
+  // -------- TIẾN LÊN: THÊM BOT MÁY THÔNG MINH --------
+  socket.on('tl:add_bot', ({ roomId }) => {
+    const room = tlRooms.get(roomId);
+    if (!room || room.hostId !== socket.id) return;
+    if (room.players.length >= 4) return socket.emit('tl:error', 'Phòng đã đủ 4 người chơi!');
+    if (room.state !== 'waiting') return socket.emit('tl:error', 'Ván bài đang diễn ra!');
+
+    const botNames = ['Bot Thần Bài', 'Bot Đại Gia', 'Bot Sát Phạt', 'Bot Pro_VIP'];
+    const botName = botNames[room.players.length - 1] || 'Bot AI ' + room.players.length;
+    const botId = 'bot_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
+
+    room.players.push({
+      socketId: botId,
+      userId: botId,
+      nickname: botName,
+      coins: 5000,
+      cards: [],
+      ready: true,
+      isBot: true,
+      finishedRank: null
+    });
+
+    broadcastTlRoom(roomId);
+  });
+
+  // -------- TIẾN LÊN: BẮT ĐẦU CHIA BÀI --------
+  socket.on('tl:start_game', ({ roomId }) => {
+    const room = tlRooms.get(roomId);
+    if (!room || room.hostId !== socket.id) return;
+    if (room.players.length < 2) return socket.emit('tl:error', 'Cần ít nhất 2 người để bắt đầu!');
+
+    room.state = 'playing';
+    room.lastPlay = null;
+    room.lastPlayerId = null;
+    room.lastPlayerName = null;
+    room.passedIds = [];
+    room.turnIdx = 0;
+
+    const deck = createDeck();
+    room.players.forEach(p => {
+      p.cards = deck.splice(0, 13);
+      p.finishedRank = null;
+    });
+
+    broadcastTlRoom(roomId);
+    checkAndRunBotTurn(roomId);
+  });
+
+  // -------- TIẾN LÊN: ĐÁNH BÀI --------
+  socket.on('tl:play_cards', ({ roomId, cardIds }) => {
+    const room = tlRooms.get(roomId);
+    if (!room || room.state !== 'playing') return;
+    const currentP = room.players[room.turnIdx];
+    if (!currentP || currentP.socketId !== socket.id) {
+      return socket.emit('tl:error', 'Chưa đến lượt đánh của bạn!');
+    }
+
+    const playedCards = currentP.cards.filter(c => cardIds.includes(c.id));
+    if (playedCards.length !== cardIds.length) return socket.emit('tl:error', 'Lá bài không hợp lệ!');
+
+    if (!canBeat(playedCards, room.lastPlay)) {
+      return socket.emit('tl:error', 'Nước bài không hợp lệ hoặc không đủ lớn để đè!');
+    }
+
+    // Trừ bài của người chơi
+    currentP.cards = currentP.cards.filter(c => !cardIds.includes(c.id));
+    room.lastPlay = playedCards;
+    room.lastPlayerId = socket.id;
+    room.lastPlayerName = currentP.nickname;
+    room.passedIds = [];
+
+    // Kiểm tra hết bài (Về Nhất)
+    if (currentP.cards.length === 0) {
+      const finishedCount = room.players.filter(p => p.finishedRank !== null).length;
+      currentP.finishedRank = finishedCount + 1;
+      
+      const remaining = room.players.filter(p => p.finishedRank === null);
+      if (remaining.length <= 1) {
+        // Kết thúc ván bài!
+        if (remaining.length === 1) remaining[0].finishedRank = room.players.length;
+        room.state = 'ended';
+        broadcastTlRoom(roomId);
+        return;
+      }
+    }
+
+    // Chuyển lượt kế tiếp
+    let nextIdx = (room.turnIdx + 1) % room.players.length;
+    while (room.players[nextIdx].cards.length === 0) {
+      nextIdx = (nextIdx + 1) % room.players.length;
+    }
+    room.turnIdx = nextIdx;
+    broadcastTlRoom(roomId);
+    checkAndRunBotTurn(roomId);
+  });
+
+  // -------- TIẾN LÊN: BỎ LƯỢT --------
+  socket.on('tl:pass_turn', ({ roomId }) => {
+    const room = tlRooms.get(roomId);
+    if (!room || room.state !== 'playing') return;
+    if (room.players[room.turnIdx]?.socketId !== socket.id) return;
+    if (!room.lastPlay) return socket.emit('tl:error', 'Bạn là người mở vòng, không thể bỏ lượt!');
+
+    if (!room.passedIds.includes(socket.id)) {
+      room.passedIds.push(socket.id);
+    }
+
+    const activePlayers = room.players.filter(p => p.cards.length > 0);
+    // Nếu tất cả người chơi khác đều bỏ lượt -> Reset vòng bài mới!
+    if (room.passedIds.length >= activePlayers.length - 1) {
+      room.lastPlay = null;
+      room.lastPlayerId = null;
+      room.lastPlayerName = null;
+      room.passedIds = [];
+      // Lượt đánh vòng mới thuộc về người đánh bài cuối cùng chưa bỏ lượt
+      const lastWinnerIdx = room.players.findIndex(p => p.socketId === room.lastPlayerId);
+      if (lastWinnerIdx !== -1 && room.players[lastWinnerIdx].cards.length > 0) {
+        room.turnIdx = lastWinnerIdx;
+      }
+    } else {
+      let nextIdx = (room.turnIdx + 1) % room.players.length;
+      while (room.players[nextIdx].cards.length === 0 || room.passedIds.includes(room.players[nextIdx].socketId)) {
+        nextIdx = (nextIdx + 1) % room.players.length;
+      }
+      room.turnIdx = nextIdx;
+    }
+
+    broadcastTlRoom(roomId);
+    checkAndRunBotTurn(roomId);
   });
 
   // Mời bạn bè vào Đội / Party
