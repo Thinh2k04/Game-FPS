@@ -1,9 +1,0 @@
-node_modules
-dist
-*.log
-
-# local database (player accounts)
-server/*.db*
-
-# secrets
-.env
