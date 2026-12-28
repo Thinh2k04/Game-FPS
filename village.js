@@ -1,6 +1,7 @@
 ﻿import {createLan} from './lan'
 import * as T from 'three'
 import {dolls} from './story'
+import {createNature,moonDirection} from './nature'
 
 export const maze=['###################','#........#........#','#.####.#.#.#.####.#','#.#....#...#....#.#','#.#.####.#.####.#.#','#...#....#....#...#','###.#.##.#.##.#.###','#...#....#....#...#','#.#.####...####.#.#','#.#......#......#.#','#.####.#####.####.#','#........S........#','###################']
 export const homes=[[0,-7,'NHÀ TỔ'],[-15,0,'NHÀ BẾP'],[15,0,'NHÀ MAY']]
@@ -16,7 +17,7 @@ export function village(canvas,area='home'){
  scene.fog=new T.FogExp2(0x213e4d,.036)
  const moon=new T.HemisphereLight(0x9cc9ee,0x554444,1.18)
  const sun=new T.DirectionalLight(0xb0d6fe,1.1)
- sun.position.set(-8,16,-12)
+ sun.position.copy(moonDirection).multiplyScalar(22)
  scene.add(moon,sun,cam)
  const torch=new T.SpotLight(0xffedcb,28,19,.77,.78,1.24)
  cam.add(torch,torch.target)
@@ -356,41 +357,11 @@ export function village(canvas,area='home'){
  for(const s of [-1,1])post(stain,1.27*s,1,-13,.08,2)
  lamp(.98,-12.7,1.6)
  }
- for(let i=0;i<44;i++){
- const a=i*.94,x=Math.cos(a)*23,z=Math.sin(a)*18
- post(dark,x,4,z,.23,8)
- for(let k=-1;k<=1;k+=2)box(dark,x+k,5+i%3,z,.16,4,.16,0,i,k*.6)
- }
  }
  let seed=123
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
- const leaf=new T.PlaneGeometry(1,1,4,12),verts=leaf.attributes.position
- for(let i=0;i<verts.count;i++){
- const y=verts.getY(i)
- verts.setXYZ(i,verts.getX(i)*Math.sqrt(Math.max(0,1-y*y*4))*(.8+rand()*.3),y,-y*y*.85)
- }
- leaf.computeVertexNormals()
- const leaves=[0x173d28,0x304831,0x375934].map(color=>new T.MeshLambertMaterial({color,side:T.DoubleSide}))
- if(area!=='well')for(let i=0;i<155;i++){
- const x=rand()*58-29,z=rand()*45-24
- if(Math.abs(x)<24&&z>-18&&z<18)continue
- const h=4+rand()*7
- post(0x242825,x,h/2,z,.14,h)
- for(let j=0;j<7;j++)box(leaves[j%3],x,h-.9+j*.24,z,1.5,6,3,-.9,j*2.4,0,leaf)
- }
+ const nature=createNature({scene,area,atHome,homes,block,rand,resources})
  if(atHome){
- for(const [x,z] of [[-7,-3],[7,-5],[8,3],[-9,2],[12,12],[-18,11],[5,14],[-13,-8]]){
- post(0x453425,x,1.75,z,.21,3.5);block(x,z,.4,.4)
- for(let j=0;j<13;j++){
- const a=j*2.4
- box(leaves[j%3],x+Math.sin(a),3.5+rand(),z+Math.cos(a),.72,3.5,2,1.23+rand()*.75,a,0,leaf)
- }
- }
- for(let i=0;i<2400;i++){
- const x=rand()*46-23,z=rand()*34-17
- if(Math.abs(x)<1.8||Math.abs(z-7)<1.7||homes.some(([a,b])=>Math.abs(x-a)<5.35&&Math.abs(z-b)<5.3))continue
- box(leaves[i%3],x,.15,z,.12,.26+rand()*.46,.19,.5,rand()*6,.4,leaf)
- }
  for(let i=0;i<4;i++){
  const x=i*13-19.5
  post(dark,x,3.3,5.5,.105,6.6);block(x,5.5,.22,.22)
@@ -417,8 +388,6 @@ export function village(canvas,area='home'){
  const l=new T.PointLight(0xffa050,g.visible?.5:0,1.6);l.position.y=.5;if(g.visible)g.add(l)
  return g
  })
- const disc=mesh(scene,ball,flat(0xbbe3e9),14,19,-46,2.33,2.33,2.33)
- disc.material.fog=false
  const drops=new Float32Array(1500*6)
  for(let i=0;i<drops.length;i+=6){
  const x=rand()*48-24,y=rand()*20,z=rand()*36-18
@@ -495,8 +464,9 @@ export function village(canvas,area='home'){
  if(switchLight){switchLight.material=state.power?gold:red
  dial.visible=state.power;incense.visible=state.rite}
  water.position.y=.067+.018*Math.sin(t*1.7)
- if(area==='well'){scene.fog.color.setHex(0x030607);moon.intensity=.28;sun.intensity=0}else if(area==='past')scene.fog.color.setHex(0x1f1512)
+ if(area==='well'){scene.fog.color.setHex(0x030607);moon.intensity=.28;sun.intensity=0}else scene.fog.color.setHex(area==='past'?0x1f1512:state.rite?0x3a1815:0x213e4d)
  scene.fog.density=area==='well'?.15:area==='past'?.055:area==='grave'?.063:area==='river'?.05:.036
+ nature.update(t,cam,state,flash)
  marker.visible=!!target&&!state.hide&&Math.hypot(target.x-p.x,target.z-p.z)>2.15
  if(target)marker.position.set(target.x,target.y+.09*Math.sin(t*3),target.z)
  marker.rotation.y=t*2
