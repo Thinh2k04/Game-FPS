@@ -70,7 +70,7 @@ export function stage(canvas,ui){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.03,75)
  const assets=[],loader=new T.TextureLoader()
  function texture(name){
- const tex=loader.load('./'+name+(name.includes('.')?'':'.png'))
+ const tex=loader.load('./'+name+(name.includes('.')?'':'.webp'))
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;assets.push(tex)
  return tex
  }

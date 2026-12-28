@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 // This test-only Vite plugin steps the player to reachable interaction points.
 // It never changes the public build or the saved game in a user's browser.
 const probe=`
-window.ready=()=>!view.doors.some(d=>d.open&&d.phase!==1)&&!state.vision&&!(['glimpse','face'].includes(scare)&&t<shock)
+window.ready=()=>!view.doors.some(d=>d.open&&d.phase!==1)&&!state.vision&&!((staged[scare]||scare==='face')&&t<shock)
 window.approach=()=>{
  const start=cell(p.x,p.z)
  const q=[start],visited=new Set(q)
@@ -24,6 +24,7 @@ window.approach=()=>{
  }
  }
  }
+ for(const [realm,x,z] of dolls)if(realm===area&&!q.some(n=>dist(pos(n),{x,z})<1.6))throw Error('Doll out of reach '+realm+' '+x+','+z)
  if(best>1.99)throw Error('Unreachable '+story[index][1])
  Object.assign(p,point)
 }
@@ -64,5 +65,9 @@ try{
  }
  await press('Cắt sợi chỉ');await press('Chọn lại');await press('Giữ sợi chỉ')
  await page.getByText('Vòng lặp',{exact:true}).waitFor()
- console.log('Both endings OK')
+ await press('Chọn lại');await page.getByText('Còn một lựa chọn khác',{exact:false}).waitFor()
+ await page.evaluate(()=>localStorage.setItem('ngoam-dolls','[0,1,2,3,4,5,6,7]'))
+ await press('Cắt sợi chỉ');await press('Chọn lại');await press('Trả đủ tám phút')
+ await page.getByText('Người trở về',{exact:true}).waitFor()
+ console.log('All three endings OK')
 }finally{await browser.close();await server.close()}

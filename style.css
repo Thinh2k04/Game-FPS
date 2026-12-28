@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 body{font:500 15px 'Be Vietnam Pro',sans-serif;overflow:hidden}
-main{background:linear-gradient(90deg,#020507ba,transparent 70%),url(/gate.png) center/cover}
+main{background:linear-gradient(90deg,#020507ba,transparent 70%),url(/gate.webp) center/cover}
 header{top:6%;left:5%;right:5%;letter-spacing:3px;font-size:13px;text-shadow:0 2px 5px black}
 i{font:25px serif;color:#ec4335;border:2px solid;padding:1px 3px;letter-spacing:0;transform:rotate(-6deg)}
 button{display:flex;align-items:center;justify-content:center;gap:14px;min-height:51px;border:1px solid #ffffff50;background:#070a0ab5;transition:.2s}
@@ -23,7 +23,7 @@ footer{bottom:6%;font-size:12px;color:#bcbcb6}
 .rain{position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='147' height='205'%3E%3Cpath stroke='%23ffffff27' d='M12 33l-3 21M79 120l-2 13M113 87l-2 11'/%3E%3C/svg%3E");animation:fall .65s linear infinite}
 @keyframes fall{to{background-position:-29px 205px}}
 @media(max-aspect-ratio:1/1){
-main{background:linear-gradient(0deg,#030506 6%,#03050699 44%,transparent 69%),url(/gate.png) 84% top/auto 70% no-repeat}
+main{background:linear-gradient(0deg,#030506 6%,#03050699 44%,transparent 69%),url(/gate.webp) 84% top/auto 70% no-repeat}
 .hero{top:auto;bottom:13%;transform:none;left:7%;right:7%}
 h1{font-size:18vw}.label{font-size:9px;letter-spacing:2px}
 .actions{width:100%;margin-top:3vh}p{font-size:13px}footer{bottom:5%;left:7%}}
@@ -43,19 +43,21 @@ h1{font-size:18vw}.label{font-size:9px;letter-spacing:2px}
 .objective strong{display:block;font-size:11px;letter-spacing:1.5px;color:#f5cc88;text-transform:uppercase;margin-bottom:6px}
 .hud.danger{box-shadow:inset 0 0 24vmin 4vmin #770000ae}
 .hud.hiding{background:repeating-linear-gradient(#020302f2 0 36px,#0009 36px 44px)}
-.hud.face:after,.caught{content:'';position:absolute;inset:0;background:black url(/lan.png) center/cover;animation:closer .68s forwards;z-index:3}
+.hud.face:after,.caught{content:'';position:absolute;inset:0;background:black url(/lan.webp) center/cover;animation:closer .68s forwards;z-index:3}
 @keyframes closer{from{transform:scale(1)}to{transform:scale(1.4)}}
 summary{cursor:pointer;color:#e9cd9e}
 @media(max-width:620px){header{top:4%;left:4%;right:4%}.objective{font-size:12px;max-width:54%}.objective strong{font-size:10px;letter-spacing:.6px}header button{width:38px;min-height:38px}.hint{font-size:12px;padding:0 22px}}
 @media(max-height:540px){.actions{width:auto;flex-wrap:wrap}.actions button{padding:0 10px;flex:auto;font-size:12px}#needle{top:24%}.hint{bottom:3%}}
 @media(prefers-reduced-motion:reduce){.caught,.hud.face:after,.rain{animation:none}}
-.memory{width:100%;aspect-ratio:1.58;background:url(/memories.png) 0 0 / 201% 202%;max-height:31vh;max-width:47vh;justify-self:center;box-shadow:0 3px 14px #0009}
+.memory{width:100%;aspect-ratio:1.58;background:url(/memories.webp) 0 0 / 201% 202%;max-height:31vh;max-width:47vh;justify-self:center;box-shadow:0 3px 14px #0009}
 .frame1{background-position:100% 0}
 .frame2{background-position:0 100%}
 .frame3{background-position:100% 100%}
 #meters{position:absolute;top:calc(21% + 45px);text-align:center;width:100%;text-shadow:0 1px 4px black;color:#f9d79e;font-size:12px}
 @media(max-height:540px){.memory{display:none}#meters{top:calc(24% + 40px)}}
-.caught{background-image:url(/memories.png);background-size:201% 202%;background-position:right top}
-@media(max-aspect-ratio:1/1){.caught{background-image:url(/lan.png);background-size:cover;background-position:center}}
+.caught{background-image:url(/memories.webp);background-size:201% 202%;background-position:right top}
+@media(max-aspect-ratio:1/1){.caught{background-image:url(/lan.webp);background-size:cover;background-position:center}}
 
-.caught.asLan{background:black url(/lan.png) center/cover}
+.caught.asLan{background:black url(/lan.webp) center/cover}
+.hud.hiding{background:repeating-linear-gradient(#060302fa 0 22px,#1a0e0899 24px,#0000 27px 58px,#060302fa 61px)}
+.hud.hiding #needle,.hud.hiding #meters{display:none}

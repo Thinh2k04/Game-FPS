@@ -5,7 +5,7 @@
  perspective:1250px;overscroll-behavior:contain
 }
 .post{position:relative;width:min(91vw,65dvh,810px);margin:auto auto 0;container-type:inline-size;flex-shrink:0}
-.paper,.mail,.flap{background:url('/stationery.png') center bottom/100% 200% no-repeat}
+.paper,.mail,.flap{background:url('/stationery.webp') center bottom/100% 200% no-repeat}
 .paper{
  position:relative;isolation:isolate;color:#3c2718;transform:rotate(-1deg);
  padding:7cqw 10cqw 6cqw 11cqw;

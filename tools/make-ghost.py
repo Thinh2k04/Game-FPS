@@ -1,4 +1,4 @@
-"""Builds public/ghost.webp + ghost-depth.png from art/apparition.png and public/lan.png.
+"""Builds public/ghost.webp + ghost-depth.png from art/apparition.png and art/lan.png.
 Run from the project root: python tools/make-ghost.py"""
 import cv2,numpy as np,os
 S=2
@@ -22,7 +22,7 @@ al=np.clip((cv2.GaussianBlur(al,(0,0),1.1)-.38)/.5,0,1)
 blur=cv2.GaussianBlur(rgb,(0,0),1.6)
 rgb=np.clip(rgb.astype(np.float32)*1.15-blur.astype(np.float32)*.15,0,255)
 # close-up face, aligned on both eyes and the mouth
-lan=cv2.imread('public/lan.png')
+lan=cv2.imread('art/lan.png')
 M=cv2.getAffineTransform(np.float32([[868,194],[1085,291],[850,490]]),np.float32([[431,154],[514,193],[425,268]])*S)
 ref=cv2.cvtColor(np.uint8(rgb),cv2.COLOR_BGR2GRAY)
 face=np.zeros((H,W),np.uint8);cv2.ellipse(face,(int(455*S),int(205*S)),(int(74*S),int(112*S)),25,0,360,255,-1)

@@ -1,8 +1,11 @@
 ﻿import {createLan} from './lan'
 import * as T from 'three'
+import {dolls} from './story'
 
+export const maze=['###################','#........#........#','#.####.#.#.#.####.#','#.#....#...#....#.#','#.#.####.#.####.#.#','#...#....#....#...#','###.#.##.#.##.#.###','#...#....#....#...#','#.#.####...####.#.#','#.#......#......#.#','#.####.#####.####.#','#........S........#','###################']
 export const homes=[[0,-7,'NHÀ TỔ'],[-15,0,'NHÀ BẾP'],[15,0,'NHÀ MAY']]
 export function village(canvas,area='home'){
+ const atHome=area==='home'||area==='past'
  const scene=new T.Scene(), cam=new T.PerspectiveCamera(72,1,.04,110)
  const renderer=new T.WebGLRenderer({canvas,antialias:true})
  renderer.toneMapping=T.ACESFilmicToneMapping
@@ -40,7 +43,7 @@ export function village(canvas,area='home'){
  })
  return new T.MeshPhongMaterial({map,shininess:12,specular:i===4||i===6?0x505050:0x111111})
  })
- image.src='./materials.png'
+ image.src='./materials.webp'
  const [plaster,door,wood,grass,road,tile,floor,windowMat,altar]=tiles
  const dark=0x191819,stain=0x42231a,red=flat(0xff3920),gold=flat(0xffca71)
  function mesh(parent,geo,m,x,y,z,w,h,d){
@@ -90,7 +93,7 @@ export function village(canvas,area='home'){
  const pages=[],bulbs=[],flames=[]
  const loader=new T.TextureLoader()
  function texture(name){
- const tex=loader.load('./'+name+(name.includes('.')?'':'.png'))
+ const tex=loader.load('./'+name+(name.includes('.')?'':'.webp'))
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
  resources.push(tex)
  return tex
@@ -100,7 +103,7 @@ export function village(canvas,area='home'){
  let incense,switchLight,dial
  const water=mesh(scene,cube,new T.MeshPhongMaterial({color:0x14303b,transparent:true,opacity:.71,shininess:60,specular:0x9aa5b2}),0,0,0,68,.05,54)
  water.visible=area!=='home'
- if(area==='home'){
+ if(atHome){
  for(let j=-2;j<=9;j++)box(road,0,-.03,j*2,2.9,.09,2)
  for(let i=-9;i<=9;i++)box(road,i*2,-.02,7,2,.09,3)
  for(const x of [-15,15])box(road,x,-.03,4.5,3,.09,3)
@@ -272,6 +275,23 @@ export function village(canvas,area='home'){
  post(wood,-7,1,10,.28,.45)
  lamp(-6,10.25,2.14)
 
+ }else if(area==='well'){
+ // The house at the bottom of the well: looping corridors, 2.2 m per cell
+ maze.forEach((row,r)=>[...row].forEach((c,k)=>{
+ const x=(k-9)*2.2,z=(r-6)*2.2
+ if(c==='#'){solid((k*7+r*3)%4?plaster:road,x,z,2.2,3.4,2.2);return}
+ box(floor,x,-.02,z,2.2,.07,2.2);box(wood,x,3.44,z,2.2,.1,2.2)
+ const n=(k*31+r*17)%23
+ for(let i=0;i<n%5;i++)post(0x8c0f0c,x+Math.sin(i*9+n)*.85,2.6,z+Math.cos(i*5+n)*.85,.004,1.7)
+ if(n===4||n===13)lamp(x,z,2.75)
+ }))
+ lamp(-7.2,6.6,2.6);lamp(0,10.4,2.6)
+ const at=([k,r])=>[(k-9)*2.2,(r-6)*2.2]
+ {const [x,z]=at([1,1]);box(wood,x,.42,z-.45,1.1,.09,.6);for(let i=-4;i<=4;i++)for(const s of [-1,1])post(0x7a5c38,x+i*.13,.66,z-.45+s*.29,.016,.5);box(0x9d8c6c,x,.56,z-.45,.75,.2,.36)}
+ {const [x,z]=at([17,1]);box(wood,x,1.35,z-1.02,1.2,1.9,.08);box(new T.MeshBasicMaterial({map:texture('lan'),color:0x3b454c}),x,1.35,z-.97,1.02,1.7,.02)}
+ {const [x,z]=at([13,9]);for(const s of [-1,1])box(0x6d5a58,x+s*.13,.13,z-.2,.1,.05,.28,0,s*.3)}
+ {const [x,z]=at([9,3]);for(const s of [-1,1])post(stain,x+s*.9,1.3,z-.7,.06,2.6);box(wood,x,2.5,z-.7,2,.1,.1);box(wood,x,.7,z-.7,2,.1,.1);for(let i=-20;i<=20;i++)post(0x9c100d,x+i*.04,1.6,z-.7,.003,1.8)}
+ {const [x,z]=at([9,8]);box(altar,x,1.35,z-1.08,1.5,2.3,.09)}
  }else{
  // Flooded memories
  const grave=area==='grave'
@@ -351,14 +371,14 @@ export function village(canvas,area='home'){
  }
  leaf.computeVertexNormals()
  const leaves=[0x173d28,0x304831,0x375934].map(color=>new T.MeshLambertMaterial({color,side:T.DoubleSide}))
- for(let i=0;i<155;i++){
+ if(area!=='well')for(let i=0;i<155;i++){
  const x=rand()*58-29,z=rand()*45-24
  if(Math.abs(x)<24&&z>-18&&z<18)continue
  const h=4+rand()*7
  post(0x242825,x,h/2,z,.14,h)
  for(let j=0;j<7;j++)box(leaves[j%3],x,h-.9+j*.24,z,1.5,6,3,-.9,j*2.4,0,leaf)
  }
- if(area==='home'){
+ if(atHome){
  for(const [x,z] of [[-7,-3],[7,-5],[8,3],[-9,2],[12,12],[-18,11],[5,14],[-13,-8]]){
  post(0x453425,x,1.75,z,.21,3.5);block(x,z,.4,.4)
  for(let j=0;j<13;j++){
@@ -387,14 +407,25 @@ export function village(canvas,area='home'){
  const inst=new T.InstancedMesh(geo,material(m),matrices.length)
  matrices.forEach((matrix,i)=>inst.setMatrixAt(i,matrix));scene.add(inst)
  }
+ // Straw dolls
+ const straw=dolls.map(([realm,x,z])=>{
+ const g=new T.Group();g.visible=realm===area;scene.add(g);g.position.set(x,.1,z);g.scale.setScalar(1.35)
+ mesh(g,ball,0xa88848,0,.36,0,.062,.07,.06);mesh(g,rod,0x9a7a3c,0,.19,0,.05,.24,.05)
+ mesh(g,rod,0x9a7a3c,0,.25,0,.02,.3,.02).rotation.z=1.57
+ for(const s of [-1,1])mesh(g,rod,0x86682f,s*.035,.04,0,.02,.13,.02)
+ mesh(g,rod,red,0,.25,0,.053,.012,.053)
+ const l=new T.PointLight(0xffa050,g.visible?.5:0,1.6);l.position.y=.5;if(g.visible)g.add(l)
+ return g
+ })
  const disc=mesh(scene,ball,flat(0xbbe3e9),14,19,-46,2.33,2.33,2.33)
  disc.material.fog=false
  const drops=new Float32Array(1500*6)
  for(let i=0;i<drops.length;i+=6){
  const x=rand()*48-24,y=rand()*20,z=rand()*36-18
- if(area==='home'&&homes.some(([u,v])=>Math.abs(u-x)<5.4&&Math.abs(v-z)<5))continue
+ if(atHome&&homes.some(([u,v])=>Math.abs(u-x)<5.4&&Math.abs(v-z)<5))continue
  drops.set([x,y,z,x-.035,y+.42,z],i)
  }
+ if(area==='well')drops.fill(-50)
  const rainGeo=new T.BufferGeometry()
  rainGeo.setAttribute('position',new T.BufferAttribute(drops,3))
  scene.add(new T.LineSegments(rainGeo,new T.LineBasicMaterial({color:0xa9c2d0,transparent:true,opacity:.29})))
@@ -434,21 +465,21 @@ export function village(canvas,area='home'){
  const aura=new T.PointLight(0xff1122,5,3);scene.add(aura);aura.position.y=1
 
  const marker=mesh(scene,new T.OctahedronGeometry(.038),gold,0,1,0,1,1.35,1)
- return {walls,doors,pages,
+ return {walls,doors,pages,straw,
  render(p,yaw,pitch,ghost,state,t,bob,target){
  const w=canvas.clientWidth,h=canvas.clientHeight
  if(!w||!h)return
  if(cam.aspect!==w/h||canvas.width!==Math.floor(w*renderer.getPixelRatio())){
  renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?87:72;cam.updateProjectionMatrix()
  }
- cam.position.set(p.x,1.57+Math.sin(bob)*.032,p.z)
+ cam.position.set(p.x,1.57+Math.sin(bob)*.032-(state.low||0)*1.12,p.z)
  cam.rotation.set(pitch,-yaw,0,'YXZ')
- const inside=area==='home'&&homes.some(([x,z])=>Math.abs(p.x-x)<5&&Math.abs(p.z-z)<4)
+ const inside=atHome&&homes.some(([x,z])=>Math.abs(p.x-x)<5&&Math.abs(p.z-z)<4)
  const flash=!matchMedia('(prefers-reduced-motion: reduce)').matches&&t%23>22.53&&!inside?Math.max(0,Math.sin(t*49))*2:0
  moon.intensity=(inside?.53:1.02)+flash
  sun.intensity=inside?.05:.8+flash
- sky.setHex(state.rite?0x823529:0x254457).multiplyScalar(1+flash*3)
- torch.intensity=state.dark||state.hide||state.blink?0:state.vision?2.6:19*(ghost?(inside?.4:.76)+.2*Math.sin(t*5):1)
+ sky.setHex(area==='well'?0x020304:area==='past'?0x24130f:state.rite?0x823529:0x254457).multiplyScalar(1+flash*3)
+ torch.intensity=state.dark||state.blink?0:state.hide?2.2:state.vision?2.6:19*(ghost?(inside?.4:.76)+.2*Math.sin(t*5):1)
  for(const d of doors){
  const eased=d.phase*d.phase*(3-2*d.phase)
  d.hinges[0].rotation.y=eased*Math.PI/2
@@ -464,21 +495,23 @@ export function village(canvas,area='home'){
  if(switchLight){switchLight.material=state.power?gold:red
  dial.visible=state.power;incense.visible=state.rite}
  water.position.y=.067+.018*Math.sin(t*1.7)
- scene.fog.density=area==='grave'?.063:area==='river'?.05:.036
+ if(area==='well'){scene.fog.color.setHex(0x030607);moon.intensity=.28;sun.intensity=0}else if(area==='past')scene.fog.color.setHex(0x1f1512)
+ scene.fog.density=area==='well'?.15:area==='past'?.055:area==='grave'?.063:area==='river'?.05:.036
  marker.visible=!!target&&!state.hide&&Math.hypot(target.x-p.x,target.z-p.z)>2.15
  if(target)marker.position.set(target.x,target.y+.09*Math.sin(t*3),target.z)
  marker.rotation.y=t*2
+ if(area==='well'){torch.intensity*=.42;for(const l of lights){l.intensity=1.5+.5*Math.sin(t*3.7+l.id);l.children[0].scale.setScalar(1.5)}}
  lamps.sort((a,b)=>a.distanceToSquared(cam.position)-b.distanceToSquared(cam.position))
  lights.forEach((l,i)=>{l.position.copy(lamps[i]);l.lookAt(cam.position);l.children[0].position.z=.32})
- spirit.visible=!!ghost&&(state.vision||area==='home')
+ spirit.visible=!!ghost&&(state.vision||state.watched||atHome||area==='well')
  man.visible=!!ghost&&!spirit.visible
  aura.intensity=man.visible?2.5:0
- shadow.visible=spirit.visible
+ shadow.visible=spirit.visible&&!state.hang
  if(ghost)shadow.position.set(ghost.x,.075,ghost.z)
  if(ghost){
- spirit.position.set(ghost.x,.018*Math.sin(t*4),ghost.z)
+ spirit.position.set(ghost.x,state.hang?3.19+state.drop*2.6:.018*Math.sin(t*4),ghost.z)
  if(state.vision){
- const lift=Math.min(1,Math.max(0,(1.81-state.life)*3))
+ const lift=state.hang||state.low?1:Math.min(1,Math.max(0,(1.81-state.life)*3))
  lan.pose(t,lift,Math.min(1,Math.max(0,1.43-state.life)))
  }
  else if(spirit.visible){
@@ -488,9 +521,9 @@ export function village(canvas,area='home'){
  }
  const near=Math.hypot(p.x-ghost.x,p.z-ghost.z)
  lan.uniforms.shade.value=state.vision?1:.78
- lan.uniforms.tint.value.setHex(inside?0xffe2c0:0xd2e6ff)
- lan.uniforms.level.value=(state.blink?0:state.vision?1.05:Math.max(.3,1.1-near*.09)*(.82+.18*Math.sin(t*5)))*(state.dark?.4:1)+flash*.4
- spirit.rotation.set(state.vision?0:.07,Math.atan2(cam.position.x-ghost.x,cam.position.z-ghost.z),state.vision?0:.04*Math.sin(Math.floor(t*9)/9*5),'YXZ')
+ lan.uniforms.tint.value.setHex(inside||area==='well'?0xffe2c0:0xd2e6ff)
+ lan.uniforms.level.value=(state.blink?0:state.vision?(area==='well'?1.45:1.15):state.hide?1.9:Math.max(state.watched?.5:.3,1.1-near*.09)*(.82+.18*Math.sin(t*5)))*(state.dark?.4:1)+flash*.4
+ spirit.rotation.set(state.vision?(state.low||0)*.2:.07,Math.atan2(cam.position.x-ghost.x,cam.position.z-ghost.z),state.hang?Math.PI+.09*Math.sin(t*3.1):state.vision?0:.04*Math.sin(Math.floor(t*9)/9*5),'YXZ')
  
  man.position.set(ghost.x,.065+.033*Math.cos(t*14),ghost.z)
  man.rotation.set(.095,spirit.rotation.y,.032*Math.cos(t*7),'YXZ')
@@ -500,7 +533,7 @@ export function village(canvas,area='home'){
  }
  aura.position.set(ghost.x,1.2,ghost.z)
  }
- for(let i=1;i<drops.length;i+=6){drops[i]=(drops[i]+20-state.dt*10)%20;drops[i+3]=drops[i]+.42}
+ for(let i=1;i<drops.length;i+=6){if(area==='well')break;drops[i]=(drops[i]+20-state.dt*10)%20;drops[i+3]=drops[i]+.42}
  rainGeo.attributes.position.needsUpdate=true
  renderer.render(scene,cam)
  },

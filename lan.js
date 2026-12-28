@@ -56,7 +56,7 @@ float spot(vec2 p,vec2 c,float r){vec2 d=(p-c)/r;return exp(-dot(d,d));}`
 
 export function createLan(texture){
  const root=new T.Group()
- const relief=texture('ghost-depth')
+ const relief=texture('ghost-depth.png')
  relief.colorSpace=T.NoColorSpace;relief.generateMipmaps=false;relief.minFilter=T.LinearFilter
  const uniforms={
  relief:{value:relief},clock:{value:0},lift:{value:0},reach:{value:0},stride:{value:0},

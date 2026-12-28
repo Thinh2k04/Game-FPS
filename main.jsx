@@ -2,9 +2,10 @@
 import {createRoot} from 'react-dom/client'
 import {Play,BookOpen,Volume2,VolumeX,Headphones,Pause,House,Notebook,RotateCcw,Clapperboard,SkipForward} from 'lucide-react'
 import {stage} from './cinema'
-import {run,saveKey} from './night'
+import {run,saveKey,foundDolls} from './night'
 import {sound,cue} from './audio'
-import {story,chapters,intro,endings} from './story'
+import {story,chapters,intro,endings,endingNames,dolls} from './story'
+const photos={'Nhổ cỏ trên mộ':1,'Lấy lại vé đò':1,'Gỡ hai trang dính nhau':3,'Kéo chăn xuống':0,'Áp tai vào vách':3},rereading='Soi thư dưới đèn'
 import '@fontsource/be-vietnam-pro/vietnamese-500.css'
 import '@fontsource/be-vietnam-pro/latin-500.css'
 import '@fontsource/dancing-script/vietnamese-600.css'
@@ -65,7 +66,7 @@ function Letter({revisit,onFold}){
  </section>
  </div>
  <div className="underletter">
- <p>{revisit?story[10][4]:'Mực còn ướt. Từ buồng bên, có tiếng kéo cắt vải.'}</p>
+ <p>{revisit?story.find(row=>row[3]===rereading)[4]:'Mực còn ướt. Từ buồng bên, có tiếng kéo cắt vải.'}</p>
  <button ref={ref} onClick={onFold}>Gấp thư</button>
  </div>
  </div>
@@ -131,7 +132,7 @@ function App(){
  {menu&&!movie&&<><section className="hero absolute">
  <div className="label flex items-center gap-4">KINH DỊ DÂN GIAN VIỆT NAM</div>
  <h1>NGÕ <b>ÂM</b></h1>
- <p>Sợi chỉ đỏ · Bảy chương về đêm chị tôi biến mất</p>
+ <p>Sợi chỉ đỏ · Chín chương về đêm chị tôi biến mất</p>
  <div className="actions flex flex-col gap-3">
  {checkpoint()>0&&primary('Tiếp tục · Chương '+(story[checkpoint()][0]+1),()=>start(checkpoint()))}
  <button className={checkpoint()?'':'primary'} onClick={()=>{unlock();cue('page');set('intro')}}><Play fill="currentColor"/>{checkpoint()?'Chơi lại từ đầu':'Bắt đầu'}</button>
@@ -140,22 +141,23 @@ function App(){
  <footer className="absolute flex items-center gap-3"><Headphones size={18}/>Đeo tai nghe để trải nghiệm tốt nhất</footer>
  <button className="watch" onClick={()=>{unlock();replay(r=>r+1);set('film')}}><Clapperboard/>Xem trailer</button></>}
  {page==='caught'&&<div className={'caught '+(/^(grave|river)/.test(story[index][1])?'':'asLan')}/>}
- {readingLetter&&<Letter revisit={index===10} onFold={()=>{cue('fold');advance.current()}}/>}
+ {readingLetter&&<Letter revisit={story[index][3]===rereading} onFold={()=>{cue('fold');advance.current()}}/>}
  {!readingLetter&&!['film','play','home','caught'].includes(page)&&<div className="absolute inset-0 bg-black/75 grid place-items-center p-4">
  <article data-scene={page} className="max-h-full overflow-auto p-6 sm:p-9 border border-stone-700 bg-[#0a1011] w-full max-w-lg grid gap-4">
  <small className="text-amber-200 tracking-widest">{menu?'NGÕ ÂM  /  SỢI CHỈ ĐỎ':'CHƯƠNG '+(ch+1)+'  /  '+chapters[ch]}</small>
- <h2 className="text-3xl font-serif">{{intro:'Lá thư đến muộn',help:'Cách chơi',pause:'Tạm dừng',lost:/^(grave|river)/.test(story[index][1])?'Người lái đò đã tìm thấy bạn':'Nó đã tìm thấy bạn',log:'Nhật ký của An',lock:puzzle?.[0],read:story[index][3],choice:'Sợi chỉ cuối cùng',won:ending?'Vòng lặp':'Bến vắng'}[page]}</h2>
+ <h2 className="text-3xl font-serif">{{intro:'Lá thư đến muộn',help:'Cách chơi',pause:'Tạm dừng',lost:/^(grave|river)/.test(story[index][1])?'Người lái đò đã tìm thấy bạn':'Nó đã tìm thấy bạn',log:'Nhật ký của An',lock:puzzle?.[0],read:story[index][3],choice:'Sợi chỉ cuối cùng',won:endingNames[ending]}[page]}</h2>
  {page==='intro'&&<><Photo frame={0}/><p>{intro}</p><p className="text-sm">Có cảnh hù bất ngờ và ánh sáng chớp. {checkpoint()>0?'Bắt đầu sẽ thay thế tiến độ hiện tại.':''}</p>{primary('Về nhà',()=>{try{localStorage.removeItem(saveKey)}catch{}start(0)})}</>}
  {page==='help'&&<><p>PC dùng WASD để đi, kéo chuột hoặc dùng mũi tên để quay. Giữ Shift để chạy. Điện thoại kéo bên trái để đi, kéo xa để chạy, vuốt bên phải để nhìn.</p>
  <p>Kim vàng chỉ hướng mục tiêu hoặc cửa ra khi bạn cần rời nhà. Cửa các nhà đều quay về phía cổng làng. Đến gần rồi nhấn E hoặc chạm nút tương tác.</p>
- <p>Đọc lại manh mối trong nhật ký. Khi tim đập nhanh, hãy chạy hoặc trốn trong chiếc tủ ở góc trái mỗi nhà. Tiến độ lưu trên trình duyệt sau mỗi manh mối.</p></>}
- {page==='read'&&<>{[17,30].includes(index)&&<Photo frame={1}/>}{index===1&&<img src="./sisters.png" alt="Ảnh hai chị em bên giếng" className="max-h-[33vh] mx-auto -rotate-1 shadow-xl"/>}{index===22&&<Photo frame={3}/>}<p>{text}</p>{primary(index===story.length-1?'Quyết định':'Tiếp tục',()=>advance.current())}</>}
+ <p>Đọc lại manh mối trong nhật ký. Khi tim đập nhanh, hãy chạy hoặc trốn trong chiếc tủ ở góc trái mỗi nhà. Tiến độ lưu trên trình duyệt sau mỗi manh mối.</p>
+ <p>Có {dolls.length} con búp bê rơm giấu ngoài lối đi. Tìm đủ để mở kết thúc thứ ba. Búp bê đã nhặt được giữ lại khi chơi lại. Hiện có {foundDolls().length}/{dolls.length}.</p></>}
+ {page==='read'&&<>{photos[story[index][3]]!=null&&<Photo frame={photos[story[index][3]]}/>}{index===1&&<img src="./sisters.webp" alt="Ảnh hai chị em bên giếng" className="max-h-[33vh] mx-auto -rotate-1 shadow-xl"/>}<p>{text}</p>{primary(index===story.length-1?'Quyết định':'Tiếp tục',()=>advance.current())}</>}
  {page==='lock'&&<form className="grid gap-4" onSubmit={e=>{e.preventDefault();if(answer===puzzle[1]){cue('page');set('read')}else{cue('knock');fail(true)}}}>
  <input autoFocus required aria-label="Mã số" className="text-center text-2xl tracking-widest p-3 bg-black" inputMode="numeric" maxLength={puzzle[1].length} value={answer} onChange={e=>type(e.target.value.replace(/\D/g,''))}/>
  {wrong&&<p>Chưa đúng. {puzzle[2]}</p>}<button className="primary">Thử mã</button></form>}
  {page==='choice'&&<Photo frame={1}/>}
- {page==='choice'&&endings.map((_,i)=><button key={i} onClick={()=>{choose(i);cue('page');set('won')}}>{i?'Giữ sợi chỉ':'Cắt sợi chỉ'}</button>)}
- {page==='won'&&<><Photo frame={ending+2}/><p>{endings[ending]}</p><small>HẾT · KẾT THÚC {ending+1} / 2</small><button onClick={()=>set('choice')}>Chọn lại</button></>}
+ {page==='choice'&&endings.map((_,i)=>i===2&&foundDolls().length<dolls.length?<p key={i} className="text-sm">Còn một lựa chọn khác, nếu bạn mang đủ búp bê rơm ({foundDolls().length}/{dolls.length}).</p>:<button key={i} onClick={()=>{choose(i);cue('page');set('won')}}>{['Cắt sợi chỉ','Giữ sợi chỉ','Trả đủ tám phút'][i]}</button>)}
+ {page==='won'&&<><Photo frame={[2,3,0][ending]}/><p>{endings[ending]}</p><small>HẾT · KẾT THÚC {ending+1} / 3</small><button onClick={()=>set('choice')}>Chọn lại</button></>}
  {page==='log'&&<><p>{task}</p>{story.slice(0,index).reverse().map(([c,,,title,body],i)=><details key={i}><summary>{c+1} · {title}</summary><p>{body}</p></details>)}</>}
  {['pause','log','lock'].includes(page)&&primary('Trở lại',()=>set('play'))}
  {page==='lost'&&<button className="primary" onClick={()=>start(index)}><RotateCcw/>Thử lại từ mốc lưu</button>}

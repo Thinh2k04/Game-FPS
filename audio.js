@@ -244,6 +244,34 @@ const cues={
  for(const f of [233,247,262,370])tone({f,to:f*1.9,at:.1,length:2.1,level:.05,attack:1.2,wave:'sawtooth',cut:2100,wet:.8})
  voice({at:.6,length:2.1,level:.55,pitch:86,from:[360,820],to:[690,1100]});shake([120,80,160])
  },
+ // Drip, drip, then she drops from the beam at 0.95 seconds.
+ hang(){
+ for(const at of [0,.42,.76])tone({f:1500,to:640,at,length:.1,level:.16,wet:1})
+ creak(.35,0,.16);scream(.96);impact(1,.8);callAn(1.9,0,.2);shake([0,950,350])
+ },
+ fall(){
+ air({f:700,to:240,q:1.4,length:.3,level:.5,wet:.3});impact(.3,.9)
+ for(const at of [.62,1.12,1.6])buzz(at)
+ voice({at:.7,length:1.6,level:.8,pitch:69,from:[350,800],to:[700,1050]});scream(1.72,.75);shake([330,300,80,420,80,400,350])
+ },
+ breath(angle){
+ const pan=Math.sin(angle)*.9
+ voice({length:.95,level:.42,pan,from:[480,1300],to:[620,1500]});voice({at:1,length:.95,level:.3,pan,from:[560,1100],to:[330,820]})
+ },
+ startle(){scream(0,.55);buzz(.3);shake(160)},
+ watch(){tone({f:311,to:294,length:4,level:.05,attack:1.6,wave:'sawtooth',cut:1000,wet:1});tone({f:329,to:310,length:4,level:.04,attack:1.9,wave:'sawtooth',cut:1000,wet:1})},
+ vanish(){buzz(0);impact(.05,.4);air({f:2400,to:260,length:.9,level:.2,wet:.9})},
+ whisper(angle){callAn(0,Math.sin(angle),.34)},
+ steps(angle){const pan=Math.sin(angle);for(let i=0;i<7;i++)footstep(.75-.05*i,pan*(1-i*.24),.8,i*(.4-i*.022))},
+ cry(angle){for(let i=0;i<4;i++)voice({at:i*.82,length:.7,level:.24,pan:Math.sin(angle),pitch:rnd(390,450),from:[640,1300],to:[480,1050]})},
+ lullaby(){[1,1.2,1.335,1.2,1,.89,1].forEach((d,i)=>voice({at:i*.62,length:.8,level:.34,pan:-.3,pitch:294*d,from:[520,980],to:[620,1150]}))},
+ radio(){
+ for(let i=0;i<9;i++)air({f:rnd(900,3800),to:rnd(900,3800),q:rnd(1,7),at:i*.21,length:rnd(.12,.36),level:rnd(.1,.3),wet:.15})
+ tone({f:1900,to:420,length:1.6,level:.03,wet:.2,vibrato:.05});voice({at:.7,length:1.4,level:.4,pitch:205,from:[500,1500],to:[700,1700]})
+ },
+ splash(){for(let i=0;i<6;i++)air({f:rnd(500,1700),to:rnd(200,400),q:1,at:i*.09+rnd(0,.05),length:rnd(.1,.4),level:rnd(.14,.36),wet:.9})},
+ toll(){bell(0,.2,98);bell(1.6,.16,98);bell(3.2,.13,98)},
+ doll(){[1,1.2,1.5,2].forEach((d,i)=>musicBox(660*d,i*.23,.07));voice({at:.9,length:.9,level:.22,pitch:420,from:[700,1500],to:[800,1700]})},
  final(){cues.hunt();bell(1.5,.16,65);callAn(2.4,.7,.4)}
 }
 export function cue(type,angle=0,range=0){
@@ -253,7 +281,7 @@ export function cue(type,angle=0,range=0){
 // --- score -------------------------------------------------------------
 // A slow lullaby in a minor five-note mode. Each chapter shifts the root;
 // 0 is a rest, and wrong semitones creep in with the later chapters.
-const roots=[220,196,207.65,185,164.81,220,174.61]
+const roots=[220,196,207.65,185,164.81,146.83,220,155.56,174.61]
 const lullaby=[1,0,1.2,1.335,0,1.2,1,0,0,.89,1,0,0,0,1.5,0,1.335,1.2,0,1,.89,0,0,.75,0,0,0,0]
 const omens=[
  ()=>creak(0),
