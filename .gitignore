@@ -1,0 +1,5 @@
+node_modules/
+dist/
+sample.jpg
+check*.jpg
+check-*.png

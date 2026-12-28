@@ -1,0 +1,58 @@
+﻿main{background:#040709}
+.opening,.opening>*{position:absolute;inset:0;pointer-events:none}
+.opening canvas{width:100%;height:100%}
+.opening:after,.storm:after{content:'';position:absolute;inset:0}
+.opening:not(.showFilm):after{background:linear-gradient(90deg,#020405cc 0%,#02050877 36%,transparent 64%),linear-gradient(0deg,#0305068c,transparent 22%);animation:liftCurtain 1.8s}
+@keyframes liftCurtain{from{background-color:#030507}to{background-color:transparent}}
+.storm{overflow:hidden}
+.storm:after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='213' height='320'%3E%3Cpath stroke='%23aaaef633' d='M8 26l-3 34M199 174l-3 26M79 107l-2 16M33 299l-1 14M143 204l-3 23M99 40l-2 20'/%3E%3C/svg%3E");animation:downpour .51s linear infinite}
+@keyframes downpour{to{background-position:-32px 320px}}
+.showFilm .storm{border-block:6dvh solid #020304}
+.veil,.filmName,.subtitle{display:none}
+.showFilm .veil{display:block;background:#020303}
+.showFilm .subtitle{display:block;top:auto;bottom:12%;text-align:center;color:#f9e4c7;font:400 clamp(16px,2.3vw,38px) 'Lora',serif;text-shadow:0 2px 6px black,0 0 15px #000;padding-inline:20px}
+.showFilm .filmName{display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;background:radial-gradient(#35121060,transparent 55%)}
+.filmName span{font-size:clamp(11px,1.1vw,24px);letter-spacing:.65em;margin-left:.65em;color:#cabc9c}
+.filmName h1{font-size:min(15vw,25vh)}
+.skipFilm,.watch{position:absolute;right:5%;bottom:6%;border-radius:2px;padding:0 1.25em;min-height:44px;background:#060b0d82}
+.cinematic header{top:4%}
+.cinematic header span:first-child{visibility:hidden}
+.cinematic header button:has(span){width:auto;padding:0 16px;border-radius:30px;gap:10px}
+.cinematic .skipFilm{bottom:3%;border:none;background:transparent;font-size:14px}
+.hero{animation:fadeHome 1.3s ease-out}
+@keyframes fadeHome{from{opacity:0;transform:translateY(-44%)}}
+@media(min-aspect-ratio:1/1) and (min-height:541px){
+.hero{left:8%;font-size:clamp(15px,1.14vw,31px)}
+.hero h1{font-size:min(10.3vw,20vh);line-height:1.23}
+.hero .label{font-size:max(11px,.75em);letter-spacing:.28em}
+.hero .actions{width:clamp(240px,18vw,480px);gap:.75em;margin-top:4.4vh}
+.hero .actions button{height:clamp(51px,3.8vw,9vh);font-size:1em}
+.hero .actions svg,.watch svg{width:1.4em;height:auto}
+header,footer,.watch{font-size:clamp(13px,1vw,25px)}
+footer{left:8%}
+.watch{height:clamp(44px,3.3vw,80px)}
+}
+@media(max-aspect-ratio:1/1){
+.opening:not(.showFilm):after{background:linear-gradient(0deg,#040606 3%,#040606c2 36%,#04060600 62%)}
+.hero{bottom:10.8%;animation:none}
+.hero h1{font-size:min(17vw,11dvh)}
+.hero .actions{margin-top:2dvh;gap:1.2dvh}
+.hero button{min-height:44px;height:6dvh}
+.hero p{font-size:min(3.5vw,1.9dvh)}
+footer{display:none!important}
+.watch{bottom:2%;left:50%;transform:translateX(-50%);background:transparent;border:0;font-size:13px}
+}
+@media(max-height:540px){.watch{min-height:36px;font-size:12px;bottom:3%}.hero{animation:none}}
+@media(prefers-reduced-motion:reduce){.storm:after,.hero,.opening:not(.showFilm):after{animation:none}}
+.interior .storm:after{opacity:0}
+@media(max-aspect-ratio:1/1) and (min-height:541px){
+ .hero .label{font-size:clamp(9px,1.7vw,13px)}
+ .hero{bottom:10%;max-width:590px}
+}
+@media(max-aspect-ratio:1/1) and (max-height:750px){
+ .hero .actions{gap:7px;margin-top:1.2vh}
+ .hero h1{font-size:min(14.5vw,9dvh)}
+ .hero button{height:40px;min-height:40px}
+ .hero p{font-size:12px}
+}
+

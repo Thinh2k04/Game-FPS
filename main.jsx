@@ -1,0 +1,140 @@
+﻿import React,{useState,useRef,useEffect} from 'react'
+import {createRoot} from 'react-dom/client'
+import {Play,BookOpen,Volume2,VolumeX,Headphones,Pause,House,Notebook,RotateCcw,Clapperboard,SkipForward} from 'lucide-react'
+import {stage} from './cinema'
+import {run,saveKey} from './night'
+import {sound,cue} from './audio'
+import {story,chapters,intro,endings} from './story'
+import '@fontsource/be-vietnam-pro/vietnamese-500.css'
+import '@fontsource/be-vietnam-pro/latin-500.css'
+import '@fontsource/dancing-script/vietnamese-600.css'
+import '@fontsource/dancing-script/latin-600.css'
+import '@fontsource/lora/vietnamese-400.css'
+import '@fontsource/lora/latin-400.css'
+import './style.css'
+import './letter.css'
+import './opening.css'
+if(import.meta.env.PROD && navigator.serviceWorker) navigator.serviceWorker.register('./sw.js')
+function checkpoint(){
+ try{const i=Number(localStorage.getItem(saveKey));return story[i]?i:0}catch{return 0}
+}
+function Photo({frame}){
+ return <div className={'memory frame'+frame} role="img" aria-label={['Ảnh chị Lan và bà ngoại','Người lái đò','Chuyến đò lúc bình minh','Bà ngoại ngồi khâu áo'][frame]}/>
+}
+function Letter({revisit,onFold}){
+ const ref=useRef()
+ useEffect(()=>{
+ const timer=setTimeout(()=>ref.current?.focus({preventScroll:true}),1200)
+ return()=>clearTimeout(timer)
+ },[])
+ return <div className="inspection" role="dialog" aria-modal="true" aria-label="Thư của Lan">
+ <div className="post">
+ <div className="mail" aria-hidden="true"><div className="flap"/></div>
+ <section className="paper">
+ <time>Đêm rằm tháng Bảy, 1998</time>
+ <h2>An thương,</h2>
+ <p>Đừng gọi tên chị trước khi thắp nhang. Hãy nhìn kỹ tấm ảnh trên bàn thờ.</p>
+ <p>Nếu nghe tiếng kéo trong buồng, cứ để chị khâu nốt đường chỉ cuối. Chị vẫn nhớ em thích mặc áo tay dài.</p>
+ <div className="signoff">Chị của em,<br/><strong>Lan</strong></div>
+ {revisit&&<div className="watermark" aria-label="Hình chìm bốn người trên đò"><svg viewBox="0 0 180 80"><path d="M5 47 Q80 72 175 37 L147 63 Q86 74 25 65Z"/>{[40,68,96,124].map((x,i)=><g key={x} transform={'translate('+x+' '+(-i*1.4)+')'}><circle cy="30" r="6"/><path d="M-12 56 Q-9 15 8 41 L13 55Z"/></g>)}</svg></div>}
+ </section>
+ </div>
+ <div className="underletter">
+ <p>{revisit?story[10][4]:'Mực còn ướt. Từ buồng bên, có tiếng kéo cắt vải.'}</p>
+ <button ref={ref} onClick={onFold}>Gấp thư</button>
+ </div>
+ </div>
+}
+function Opening({movie,finish}){
+ const ref=useRef(),active=useRef(movie)
+ active.current=movie
+ useEffect(()=>stage(ref.current,{playing:()=>active.current,end:finish}),[])
+ return <div className={'opening '+(movie?'showFilm':'')}>
+ <canvas ref={ref}/>
+ <div className="storm"/>
+ <div className="veil"/>
+ <div className="subtitle"/>
+ <div className="filmName"><h1>NGÕ <b>ÂM</b></h1><span>SỢI CHỈ ĐỎ</span></div>
+ </div>
+}
+function App(){
+ const [page,set]=useState('film'),[on,mute]=useState(false),[index,progress]=useState(checkpoint)
+ const [reel,replay]=useState(0)
+ const touched=useRef(false)
+ function unlock(){if(!touched.current){touched.current=true;sound(true);mute(true)}}
+ const [answer,type]=useState(''),[wrong,fail]=useState(false),[ending,choose]=useState(0)
+ const canvas=useRef(),game=useRef(),advance=useRef()
+ const [ch,,task,,text,,puzzle]=story[index]
+ useEffect(()=>{
+ document.onvisibilitychange=()=>{if(document.hidden)set(p=>p==='play'?'pause':p)}
+ window.onkeyup=e=>{if(e.key==='Escape')set(p=>p==='film'?'home':p==='play'?'pause':['pause','log'].includes(p)?'play':p==='help'?'home':p)}
+ },[])
+ useEffect(()=>{
+ if(game.current)game.current.paused=page!=='play'
+ if(page==='caught'){const id=setTimeout(()=>set('lost'),920);return()=>clearTimeout(id)}
+ },[page])
+ function start(i){
+ unlock();game.current?.stop()
+ game.current=run(canvas.current,i,{
+ progress,resume:()=>set('play'),end:()=>set('choice'),lost:()=>set('caught'),
+ read:(n,next)=>{advance.current=next;type('');fail(false);set(story[n][6]?'lock':'read')}
+ })
+ set('play')
+ }
+ function home(){game.current?.stop();set('home')}
+ const movie=page==='film'
+ const menu=movie||['home','help','intro'].includes(page)
+ const readingLetter=page==='read'&&story[index][1]==='letter'
+ const primary=(label,act)=><button className="primary" onClick={act}><Play fill="currentColor"/>{label}</button>
+ return <main onPointerDownCapture={e=>{if(!e.target.closest('[aria-label="Âm thanh"]'))unlock()}} className={'fixed inset-0 text-stone-100 select-none '+(movie?'cinematic':'')}>
+ <canvas ref={canvas} className={'absolute inset-0 w-full h-full touch-none '+(menu?'invisible':'')}/>
+ {menu&&<Opening key={reel} movie={movie} finish={()=>set('home')}/>}
+ {movie&&<button className="skipFilm" onClick={()=>set('home')}>Bỏ qua <SkipForward/></button>}
+ <div id="hud" className={page==='play'?'hud':'hidden'}>
+ <span id="needle"/><small id="meters"/><div id="stick"><div/></div><div id="warning"/>
+ <span className="hint">WASD hoặc kéo bên trái để đi · Kéo chuột hoặc vuốt bên phải để nhìn</span>
+ </div>
+ <button id="use" style={{display:page==='play'?undefined:'none'}} hidden/>
+ <header className="absolute flex items-start justify-between">
+ {menu?<span className="flex items-center gap-3"><i>陰</i> NGÕ ÂM</span>:<span className="objective"><strong>CHƯƠNG {ch+1} · {chapters[ch]}</strong>{task}</span>}
+ <div className="flex gap-2">
+ {page==='play'&&<button aria-label="Nhật ký" onClick={()=>set('log')}><Notebook/></button>}
+ <button aria-label="Âm thanh" onClick={()=>{touched.current=true;mute(!on);sound(!on)}}>{on?<Volume2/>:<VolumeX/>}{movie&&!on&&<span>Bật tiếng</span>}</button>
+ {page==='play'&&<button aria-label="Tạm dừng" onClick={()=>set('pause')}><Pause/></button>}
+ </div></header>
+ {menu&&!movie&&<><section className="hero absolute">
+ <div className="label flex items-center gap-4">KINH DỊ DÂN GIAN VIỆT NAM</div>
+ <h1>NGÕ <b>ÂM</b></h1>
+ <p>Sợi chỉ đỏ · Bảy chương về đêm chị tôi biến mất</p>
+ <div className="actions flex flex-col gap-3">
+ {checkpoint()>0&&primary('Tiếp tục · Chương '+(story[checkpoint()][0]+1),()=>start(checkpoint()))}
+ <button className={checkpoint()?'':'primary'} onClick={()=>{unlock();cue('page');set('intro')}}><Play fill="currentColor"/>{checkpoint()?'Chơi lại từ đầu':'Bắt đầu'}</button>
+ <button onClick={()=>set('help')}><BookOpen/>Cách chơi</button>
+ </div></section>
+ <footer className="absolute flex items-center gap-3"><Headphones size={18}/>Đeo tai nghe để trải nghiệm tốt nhất</footer>
+ <button className="watch" onClick={()=>{unlock();replay(r=>r+1);set('film')}}><Clapperboard/>Xem trailer</button></>}
+ {page==='caught'&&<div className="caught"/>}
+ {readingLetter&&<Letter revisit={index===10} onFold={()=>{cue('fold');advance.current()}}/>}
+ {!readingLetter&&!['film','play','home','caught'].includes(page)&&<div className="absolute inset-0 bg-black/75 grid place-items-center p-4">
+ <article data-scene={page} className="max-h-full overflow-auto p-6 sm:p-9 border border-stone-700 bg-[#0a1011] w-full max-w-lg grid gap-4">
+ <small className="text-amber-200 tracking-widest">{menu?'NGÕ ÂM  /  SỢI CHỈ ĐỎ':'CHƯƠNG '+(ch+1)+'  /  '+chapters[ch]}</small>
+ <h2 className="text-3xl font-serif">{{intro:'Lá thư đến muộn',help:'Cách chơi',pause:'Tạm dừng',lost:'Người lái đò đã tìm thấy bạn',log:'Nhật ký của An',lock:puzzle?.[0],read:story[index][3],choice:'Sợi chỉ cuối cùng',won:ending?'Vòng lặp':'Bến vắng'}[page]}</h2>
+ {page==='intro'&&<><Photo frame={0}/><p>{intro}</p><p className="text-sm">Có cảnh hù bất ngờ và ánh sáng chớp. {checkpoint()>0?'Bắt đầu sẽ thay thế tiến độ hiện tại.':''}</p>{primary('Về nhà',()=>{try{localStorage.removeItem(saveKey)}catch{}start(0)})}</>}
+ {page==='help'&&<><p>PC dùng WASD để đi, kéo chuột hoặc dùng mũi tên để quay. Giữ Shift để chạy. Điện thoại kéo bên trái để đi, kéo xa để chạy, vuốt bên phải để nhìn.</p>
+ <p>Kim vàng chỉ hướng mục tiêu hoặc cửa ra khi bạn cần rời nhà. Cửa các nhà đều quay về phía cổng làng. Đến gần rồi nhấn E hoặc chạm nút tương tác.</p>
+ <p>Đọc lại manh mối trong nhật ký. Khi tim đập nhanh, hãy chạy hoặc trốn trong chiếc tủ ở góc trái mỗi nhà. Tiến độ lưu trên trình duyệt sau mỗi manh mối.</p></>}
+ {page==='read'&&<>{[17,30].includes(index)&&<Photo frame={1}/>}{index===1&&<img src="./sisters.png" alt="Ảnh hai chị em bên giếng" className="max-h-[33vh] mx-auto -rotate-1 shadow-xl"/>}{index===22&&<Photo frame={3}/>}<p>{text}</p>{primary(index===story.length-1?'Quyết định':'Tiếp tục',()=>advance.current())}</>}
+ {page==='lock'&&<form className="grid gap-4" onSubmit={e=>{e.preventDefault();if(answer===puzzle[1]){cue('page');set('read')}else{cue('knock');fail(true)}}}>
+ <input autoFocus required aria-label="Mã số" className="text-center text-2xl tracking-widest p-3 bg-black" inputMode="numeric" maxLength={puzzle[1].length} value={answer} onChange={e=>type(e.target.value.replace(/\D/g,''))}/>
+ {wrong&&<p>Chưa đúng. {puzzle[2]}</p>}<button className="primary">Thử mã</button></form>}
+ {page==='choice'&&<Photo frame={1}/>}
+ {page==='choice'&&endings.map((_,i)=><button key={i} onClick={()=>{choose(i);cue('page');set('won')}}>{i?'Giữ sợi chỉ':'Cắt sợi chỉ'}</button>)}
+ {page==='won'&&<><Photo frame={ending+2}/><p>{endings[ending]}</p><small>HẾT · KẾT THÚC {ending+1} / 2</small><button onClick={()=>set('choice')}>Chọn lại</button></>}
+ {page==='log'&&<><p>{task}</p>{story.slice(0,index).reverse().map(([c,,,title,body],i)=><details key={i}><summary>{c+1} · {title}</summary><p>{body}</p></details>)}</>}
+ {['pause','log','lock'].includes(page)&&primary('Trở lại',()=>set('play'))}
+ {page==='lost'&&<button className="primary" onClick={()=>start(index)}><RotateCcw/>Thử lại từ mốc lưu</button>}
+ {!['choice','read','lock','log'].includes(page)&&<button onClick={home}><House/>Màn hình chính</button>}
+ </article></div>}
+ </main>
+}
+createRoot(document.querySelector('#root')).render(<App/>)
