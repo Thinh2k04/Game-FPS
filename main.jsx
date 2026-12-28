@@ -113,12 +113,12 @@ function App(){
  </div></section>
  <footer className="absolute flex items-center gap-3"><Headphones size={18}/>Đeo tai nghe để trải nghiệm tốt nhất</footer>
  <button className="watch" onClick={()=>{unlock();replay(r=>r+1);set('film')}}><Clapperboard/>Xem trailer</button></>}
- {page==='caught'&&<div className="caught"/>}
+ {page==='caught'&&<div className={'caught '+(/^(grave|river)/.test(story[index][1])?'':'asLan')}/>}
  {readingLetter&&<Letter revisit={index===10} onFold={()=>{cue('fold');advance.current()}}/>}
  {!readingLetter&&!['film','play','home','caught'].includes(page)&&<div className="absolute inset-0 bg-black/75 grid place-items-center p-4">
  <article data-scene={page} className="max-h-full overflow-auto p-6 sm:p-9 border border-stone-700 bg-[#0a1011] w-full max-w-lg grid gap-4">
  <small className="text-amber-200 tracking-widest">{menu?'NGÕ ÂM  /  SỢI CHỈ ĐỎ':'CHƯƠNG '+(ch+1)+'  /  '+chapters[ch]}</small>
- <h2 className="text-3xl font-serif">{{intro:'Lá thư đến muộn',help:'Cách chơi',pause:'Tạm dừng',lost:'Người lái đò đã tìm thấy bạn',log:'Nhật ký của An',lock:puzzle?.[0],read:story[index][3],choice:'Sợi chỉ cuối cùng',won:ending?'Vòng lặp':'Bến vắng'}[page]}</h2>
+ <h2 className="text-3xl font-serif">{{intro:'Lá thư đến muộn',help:'Cách chơi',pause:'Tạm dừng',lost:/^(grave|river)/.test(story[index][1])?'Người lái đò đã tìm thấy bạn':'Nó đã tìm thấy bạn',log:'Nhật ký của An',lock:puzzle?.[0],read:story[index][3],choice:'Sợi chỉ cuối cùng',won:ending?'Vòng lặp':'Bến vắng'}[page]}</h2>
  {page==='intro'&&<><Photo frame={0}/><p>{intro}</p><p className="text-sm">Có cảnh hù bất ngờ và ánh sáng chớp. {checkpoint()>0?'Bắt đầu sẽ thay thế tiến độ hiện tại.':''}</p>{primary('Về nhà',()=>{try{localStorage.removeItem(saveKey)}catch{}start(0)})}</>}
  {page==='help'&&<><p>PC dùng WASD để đi, kéo chuột hoặc dùng mũi tên để quay. Giữ Shift để chạy. Điện thoại kéo bên trái để đi, kéo xa để chạy, vuốt bên phải để nhìn.</p>
  <p>Kim vàng chỉ hướng mục tiêu hoặc cửa ra khi bạn cần rời nhà. Cửa các nhà đều quay về phía cổng làng. Đến gần rồi nhấn E hoặc chạm nút tương tác.</p>

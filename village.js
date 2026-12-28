@@ -90,7 +90,7 @@ export function village(canvas,area='home'){
  const pages=[],bulbs=[],flames=[]
  const loader=new T.TextureLoader()
  function texture(name){
- const tex=loader.load('./'+name+'.png')
+ const tex=loader.load('./'+name+(name.includes('.')?'':'.png'))
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
  resources.push(tex)
  return tex
@@ -400,9 +400,8 @@ export function village(canvas,area='home'){
  scene.add(new T.LineSegments(rainGeo,new T.LineBasicMaterial({color:0xa9c2d0,transparent:true,opacity:.29})))
  const lan=createLan(texture),spirit=lan.root
  scene.add(spirit)
- const keyLight=new T.PointLight(0xc6e7ff,0,2.7)
- scene.add(keyLight)
- // The ferryman follows the player. Lan only appears briefly.
+ // In the village the ferryman hunts wearing Lan's shape.
+ // At the graves and on the river he shows his own.
  const man=new T.Group(),coat=0x18232a
  scene.add(man)
  const limbs=[]
@@ -462,11 +461,8 @@ export function village(canvas,area='home'){
  marker.rotation.y=t*2
  lamps.sort((a,b)=>a.distanceToSquared(cam.position)-b.distanceToSquared(cam.position))
  lights.forEach((l,i)=>{l.position.copy(lamps[i]);l.lookAt(cam.position);l.children[0].position.z=.32})
- spirit.visible=!!ghost&&state.vision
- keyLight.intensity=spirit.visible?.36:0
- keyLight.position.copy(cam.position)
- keyLight.position.y+=.27
- man.visible=!!ghost&&!state.vision
+ spirit.visible=!!ghost&&(state.vision||area==='home')
+ man.visible=!!ghost&&!spirit.visible
  aura.intensity=ghost?(state.vision?.28:2.5):0
  if(ghost){
  spirit.position.set(ghost.x,.018*Math.sin(t*4),ghost.z)
@@ -474,7 +470,14 @@ export function village(canvas,area='home'){
  const lift=Math.min(1,Math.max(0,(1.81-state.life)*3))
  lan.pose(t,lift,Math.min(1,Math.max(0,1.43-state.life)))
  }
- spirit.rotation.y=Math.atan2(cam.position.x-ghost.x,cam.position.z-ghost.z)
+ else if(spirit.visible){
+ // The hunter moves in broken steps, like missing frames of a film.
+ const range=Math.hypot(p.x-ghost.x,p.z-ghost.z),jerk=Math.floor(t*9)/9
+ lan.pose(jerk,Math.min(1,Math.max(.12,1.5-range*.13)),Math.min(1,Math.max(0,1.5-range*.3)),Math.sin(jerk*5))
+ }
+ const near=Math.hypot(p.x-ghost.x,p.z-ghost.z)
+ lan.uniforms.level.value=(state.vision?1.5:Math.max(.42,1.5-near*.1)*(.82+.18*Math.sin(t*5)))*(state.dark?.4:1)+flash*.4
+ spirit.rotation.set(state.vision?0:.07,Math.atan2(cam.position.x-ghost.x,cam.position.z-ghost.z),state.vision?0:.04*Math.sin(Math.floor(t*9)/9*5),'YXZ')
  
  man.position.set(ghost.x,.065+.033*Math.cos(t*14),ghost.z)
  man.rotation.set(.095,spirit.rotation.y,.032*Math.cos(t*7),'YXZ')

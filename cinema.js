@@ -70,7 +70,7 @@ export function stage(canvas,ui){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.03,75)
  const assets=[],loader=new T.TextureLoader()
  function texture(name){
- const tex=loader.load('./'+name+'.png')
+ const tex=loader.load('./'+name+(name.includes('.')?'':'.png'))
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;assets.push(tex)
  return tex
  }
@@ -105,7 +105,7 @@ export function stage(canvas,ui){
  const thread=new T.CatmullRomCurve3([-2,-1.17,-.73,-.2,.13,.7,1.4].map((x,i)=>new T.Vector3(x,.3*Math.sin(i*1.58)-.31,.054)))
  desk.add(new T.Mesh(new T.TubeGeometry(thread,48,.005,7),new T.MeshLambertMaterial({color:0x990b0a})))
  // Draw Lan once. The floodwater samples her current silhouette below the waterline.
- const portrait=new T.WebGLRenderTarget(1,1,{samples:Math.min(4,renderer.capabilities.maxSamples)})
+ const portrait=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:Math.min(4,renderer.capabilities.maxSamples)})
  uniforms.figure={value:portrait.texture}
  uniforms.feet={value:new T.Vector2()}
  uniforms.body={value:new T.Vector2()}
@@ -184,6 +184,8 @@ export function stage(canvas,ui){
  lan.root.rotation.y=close?-.36*(1-shift)+.008:-.22+.18*Math.sin(t*.52)
  lan.pose(t,lift,reach,Math.sin(1.38*t))
  key.intensity=close?1.95+spark:1.07+1.23*spark
+ lan.uniforms.level.value=(close?1.35:1.15)+spark*.9
+ lan.uniforms.rim.value.setRGB(.32,.035,.02)
  uniforms.feet.value.set(px,py)
  uniforms.body.value.set(heroH/w,heroH/h)
  }

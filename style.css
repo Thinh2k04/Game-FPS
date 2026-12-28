@@ -57,3 +57,5 @@ summary{cursor:pointer;color:#e9cd9e}
 @media(max-height:540px){.memory{display:none}#meters{top:calc(24% + 40px)}}
 .caught{background-image:url(/memories.png);background-size:201% 202%;background-position:right top}
 @media(max-aspect-ratio:1/1){.caught{background-image:url(/lan.png);background-size:cover;background-position:center}}
+
+.caught.asLan{background:black url(/lan.png) center/cover}
