@@ -138,7 +138,7 @@ export function stage(canvas,ui){
  const seconds=Math.floor(t)
  if(seconds!==mark){
  mark=seconds
- if(movie||seconds%3===0)score(seconds,close?4:0,close&&t>=13,false)
+ if(movie||seconds%3===0)score(seconds,close?4:0,close&&t>=13,false,{title:!movie,range:close?4:99})
  if(seconds===1&&movie)cue('thunder')
  if(movie){
  const fx={4:'knock',6:'fold',9:'door',11:'glimpse',13:'heart',14:'heart',15:'face',16:'thunder'}

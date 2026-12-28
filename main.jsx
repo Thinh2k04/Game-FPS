@@ -14,9 +14,34 @@ import '@fontsource/lora/latin-400.css'
 import './style.css'
 import './letter.css'
 import './opening.css'
+import './mobile.css'
 if(import.meta.env.PROD && navigator.serviceWorker) navigator.serviceWorker.register('./sw.js')
 function checkpoint(){
  try{const i=Number(localStorage.getItem(saveKey));return story[i]?i:0}catch{return 0}
+}
+const phone=matchMedia('(pointer: coarse)')
+// Android can be turned by the page itself; iPhones have to be turned by hand.
+async function landscape(){
+ if(!phone.matches)return
+ try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch{}
+ try{await screen.orientation.lock('landscape')}catch{}
+}
+function TurnPhone({onTurned}){
+ const upright=matchMedia('(orientation: portrait)')
+ const [show,set]=useState(phone.matches&&upright.matches),[skip,ignore]=useState(false)
+ useEffect(()=>{
+ const check=()=>set(phone.matches&&upright.matches)
+ upright.addEventListener('change',check)
+ return()=>upright.removeEventListener('change',check)
+ },[])
+ const block=show&&!skip
+ useEffect(()=>{onTurned(block)},[block])
+ return block&&<div className="turn" role="dialog" aria-label="Xoay ngang điện thoại">
+ <div className="phone"/><strong>Xoay ngang điện thoại</strong>
+ <p>Ngõ Âm được làm cho màn hình ngang. Nếu máy không tự xoay, hãy tắt khóa xoay màn hình.</p>
+ <button className="primary" onClick={landscape}>Chơi toàn màn hình</button>
+ <button onClick={()=>ignore(true)}>Vẫn chơi màn hình dọc</button>
+ </div>
 }
 function Photo({frame}){
  return <div className={'memory frame'+frame} role="img" aria-label={['Ảnh chị Lan và bà ngoại','Người lái đò','Chuyến đò lúc bình minh','Bà ngoại ngồi khâu áo'][frame]}/>
@@ -74,7 +99,7 @@ function App(){
  if(page==='caught'){const id=setTimeout(()=>set('lost'),920);return()=>clearTimeout(id)}
  },[page])
  function start(i){
- unlock();game.current?.stop()
+ unlock();landscape();game.current?.stop()
  game.current=run(canvas.current,i,{
  progress,resume:()=>set('play'),end:()=>set('choice'),lost:()=>set('caught'),
  read:(n,next)=>{advance.current=next;type('');fail(false);set(story[n][6]?'lock':'read')}
@@ -87,12 +112,13 @@ function App(){
  const readingLetter=page==='read'&&story[index][1]==='letter'
  const primary=(label,act)=><button className="primary" onClick={act}><Play fill="currentColor"/>{label}</button>
  return <main onPointerDownCapture={e=>{if(!e.target.closest('[aria-label="Âm thanh"]'))unlock()}} className={'fixed inset-0 text-stone-100 select-none '+(movie?'cinematic':'')}>
+ <TurnPhone onTurned={blocked=>{if(blocked)set(p=>p==='play'?'pause':p)}}/>
  <canvas ref={canvas} className={'absolute inset-0 w-full h-full touch-none '+(menu?'invisible':'')}/>
  {menu&&<Opening key={reel} movie={movie} finish={()=>set('home')}/>}
  {movie&&<button className="skipFilm" onClick={()=>set('home')}>Bỏ qua <SkipForward/></button>}
  <div id="hud" className={page==='play'?'hud':'hidden'}>
  <span id="needle"/><small id="meters"/><div id="stick"><div/></div><div id="warning"/>
- <span className="hint">WASD hoặc kéo bên trái để đi · Kéo chuột hoặc vuốt bên phải để nhìn</span>
+ <span className="hint">{phone.matches?'Kéo bên trái để đi, kéo xa để chạy · Vuốt bên phải để nhìn':'WASD để đi · Shift để chạy · Kéo chuột để nhìn'}</span>
  </div>
  <button id="use" style={{display:page==='play'?undefined:'none'}} hidden/>
  <header className="absolute flex items-start justify-between">

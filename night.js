@@ -71,6 +71,7 @@ export function run(canvas,index,ui){
  update()
  const listen=(obj,key,fn)=>obj.addEventListener(key,fn,{signal:events.signal})
  function reset(){keys.clear();drag=look=null;dx=dy=0;stick.style.opacity=0}
+ const touch=matchMedia('(pointer: coarse)').matches
  let vision
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  function prepareVision(){
@@ -184,13 +185,13 @@ export function run(canvas,index,ui){
  }
  if(!nearby)nearby=closets.find((c,i)=>i===inHome&&dist(c,p)<1.48)
  use.hidden=!nearby&&!state.hide
- use.textContent='E · '+(state.hide?'Ra khỏi tủ':nearby===target?story[index][3]:nearby?.hinges?'Mở cửa':'Trốn trong tủ')
+ use.textContent=(touch?'':'E · ')+(state.hide?'Ra khỏi tủ':nearby===target?story[index][3]:nearby?.hinges?'Mở cửa':'Trốn trong tủ')
  const exiting=inHome>=0&&inHome!==target.home
  const aim=exiting?view.doors[inHome]:goal
  needle.style.transform='rotate('+(Math.atan2(aim.x-p.x,p.z-aim.z)-yaw)+'rad)'
  get('meters').textContent=(exiting?'Ra cửa · ':'')+Math.ceil(dist(p,aim))+' m'
  const ch=story[index][0]
- if(t>=music){score(Math.floor(music),ch,ghost,state.hide);music++}
+ if(t>=music){score(Math.floor(music),ch,ghost,state.hide,{range:ghost?dist(p,ghost):99,inside:inHome>=0});music++}
  if(t%23<dt&&t>1)cue('thunder')
  // Reading a clue can start a forced reveal during an existing pursuit.
  // Keep the hunter still until control returns and the player can react.

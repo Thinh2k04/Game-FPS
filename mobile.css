@@ -1,0 +1,26 @@
+/* Phones play in landscape. */
+canvas,main{touch-action:none}
+main{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.turn{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center;background:radial-gradient(#1a0b0a,#030405 70%)}
+.turn strong{font:400 25px 'Lora',serif;color:#f1e2c9}
+.turn p{max-width:290px}
+.turn button{padding:0 26px}
+.turn .phone{width:54px;height:96px;border:2px solid #d9b98a;border-radius:10px;animation:turnPhone 2.6s ease-in-out infinite}
+@keyframes turnPhone{0%,20%{transform:none}60%,100%{transform:rotate(-90deg)}}
+@media(pointer:coarse){
+ #stick{padding:38px;border-color:#fff7;background:#0003}
+ .hud:not(.hiding):before{content:'';position:absolute;left:max(7%,env(safe-area-inset-left));bottom:11%;width:104px;height:104px;border-radius:50%;border:1px dashed #ffffff38}
+}
+@media(pointer:coarse) and (orientation:landscape){
+ header{top:max(4%,env(safe-area-inset-top));left:max(4%,env(safe-area-inset-left));right:max(4%,env(safe-area-inset-right))}
+ #use{left:auto;right:max(5%,env(safe-area-inset-right));bottom:13%;transform:none;min-height:58px;border-radius:30px;padding:0 24px;font-size:15px;max-width:42vw}
+ #needle{top:9%}#meters{top:calc(9% + 34px)}
+ #warning{bottom:24%}
+ .hint{bottom:4%}
+ article{max-height:94dvh;padding:16px 24px!important;gap:10px!important;max-width:min(86vw,680px)!important}
+ article h2{font-size:22px!important;line-height:1.2}
+ article p{font-size:14px!important;line-height:1.55!important}
+ article button{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){.turn .phone{animation:none;transform:rotate(-90deg)}}
+article h2.font-serif{font-family:'Lora',serif}
