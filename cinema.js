@@ -184,8 +184,8 @@ export function stage(canvas,ui){
  lan.root.rotation.y=close?-.36*(1-shift)+.008:-.22+.18*Math.sin(t*.52)
  lan.pose(t,lift,reach,Math.sin(1.38*t))
  key.intensity=close?1.95+spark:1.07+1.23*spark
- lan.uniforms.level.value=(close?1.35:1.15)+spark*.9
- lan.uniforms.rim.value.setRGB(.32,.035,.02)
+ lan.uniforms.level.value=(close?1.25:.8)+spark*.9
+ lan.uniforms.rim.value.setRGB(.5,.05,.025)
  uniforms.feet.value.set(px,py)
  uniforms.body.value.set(heroH/w,heroH/h)
  }

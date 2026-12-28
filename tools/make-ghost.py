@@ -20,7 +20,7 @@ rgb=cv2.resize(rgb,(W,H),interpolation=cv2.INTER_LANCZOS4)
 al=cv2.resize(alpha,(W,H),interpolation=cv2.INTER_CUBIC)
 al=np.clip((cv2.GaussianBlur(al,(0,0),1.1)-.38)/.5,0,1)
 blur=cv2.GaussianBlur(rgb,(0,0),1.6)
-rgb=np.clip(rgb.astype(np.float32)*1.55-blur.astype(np.float32)*.55,0,255)
+rgb=np.clip(rgb.astype(np.float32)*1.15-blur.astype(np.float32)*.15,0,255)
 # close-up face, aligned on both eyes and the mouth
 lan=cv2.imread('public/lan.png')
 M=cv2.getAffineTransform(np.float32([[868,194],[1085,291],[850,490]]),np.float32([[431,154],[514,193],[425,268]])*S)

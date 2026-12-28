@@ -42,7 +42,7 @@ vec3 deform(vec2 st){
 }`
 const fragment=`
 uniform sampler2D relief;
-uniform float clock,lift,jaw,glow,level;
+uniform float clock,lift,jaw,glow,level,shade;
 uniform vec3 tint,rim;
 varying vec2 vPhoto;
 const vec2 DOWN=vec2(-.443,.896),ACROSS=vec2(.896,.443);
@@ -50,7 +50,7 @@ vec2 openMouth(vec2 p){
  vec2 m=p-vec2(425.,266.);
  float d=dot(m,DOWN),r=dot(m,ACROSS);
  float pull=smoothstep(0.,32.,d)*(1.-smoothstep(46.,120.,d))*exp(-r*r/2600.);
- return p-DOWN*pull*jaw*18.;
+ return p-DOWN*pull*jaw*9.;
 }
 float spot(vec2 p,vec2 c,float r){vec2 d=(p-c)/r;return exp(-dot(d,d));}`
 
@@ -60,7 +60,7 @@ export function createLan(texture){
  relief.colorSpace=T.NoColorSpace;relief.generateMipmaps=false;relief.minFilter=T.LinearFilter
  const uniforms={
  relief:{value:relief},clock:{value:0},lift:{value:0},reach:{value:0},stride:{value:0},
- roll:{value:0},bow:{value:0},jaw:{value:0},glow:{value:0},level:{value:1},
+ roll:{value:0},bow:{value:0},jaw:{value:0},glow:{value:0},level:{value:1},shade:{value:1},
  tint:{value:new T.Color(1,1,1)},rim:{value:new T.Color(.1,.02,.015)}
  }
  const material=new T.MeshBasicMaterial({map:texture('ghost.webp'),transparent:true,alphaTest:.05,side:T.DoubleSide})
@@ -87,9 +87,15 @@ export function createLan(texture){
  float faceArea=smoothstep(1.35,.55,length(vec2(dot(at-vec2(452.,212.),ACROSS)/78.,dot(at-vec2(452.,212.),DOWN)/112.)));
  photo*=mix(1.,mix(.2,1.,lift),faceArea);
  photo*=level*tint*(1.+.35*clamp(slope.y*6.,-1.,1.)*(1.-inner));
- photo+=rim*edge*(.35+grey*3.);
+ // one weak lamp from the left: the far half of the face and the legs are lost to the dark
+ float across=dot(at-vec2(452.,212.),ACROSS);
+ float up=1.-smoothstep(330.,520.,at.y);
+ float key=mix(smoothstep(520.,250.,at.x)*.75+.25,smoothstep(48.,-38.,across)*.93+.07,up);
+ key*=mix(1.,.34,smoothstep(420.,1250.,at.y));
+ photo=mix(vec3(dot(photo,vec3(.3,.59,.11))),photo,.72)*mix(1.,key,shade);
+ photo+=rim*edge*edge*(.03+grey*2.2);
  float eyes=spot(at,vec2(431.,154.),13.)+spot(at,vec2(514.,193.),13.);
- photo+=vec3(.55,.75,.9)*eyes*smoothstep(.06,.4,grey)*glow;
+ photo+=vec3(.5,.56,.58)*eyes*smoothstep(.05,.3,grey)*glow;
  diffuseColor.rgb=photo;`)
  }
  const sheet=new T.Mesh(new T.PlaneGeometry(WIDTH,HEIGHT,110,220),material)
@@ -106,6 +112,6 @@ export function createLan(texture){
  uniforms.bow.value=.36*(1-lift)-.05*reach+.012*Math.sin(time*1.9)
  uniforms.roll.value=.16*(1-lift)-.07*lift+.025*Math.sin(time*.8)+twitch*.05*lift
  uniforms.jaw.value=Math.min(1,.12*lift+.88*reach+.05*Math.sin(time*7)*reach)
- uniforms.glow.value=lift*(.22+.3*reach)
+ uniforms.glow.value=lift*.07
  }}
 }

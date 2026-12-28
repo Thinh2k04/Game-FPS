@@ -216,6 +216,7 @@ export function run(canvas,index,ui){
  get('warning').textContent=state.hide?(ghost?'Nín thở…':'Đã an toàn'):ghost?(area==='home'?'Chạy hoặc trốn trong tủ gỗ':'Chạy! Đừng để ông ta đến gần'):state.dark?'Đèn tắt rồi…':''
  let figure=ghost
  state.vision=scare==='glimpse'&&t<shock&&!!vision
+ state.blink=false
  hud.classList.toggle('haunted',state.vision)
  if(state.vision){
  state.life=shock-t
@@ -224,7 +225,10 @@ export function run(canvas,index,ui){
  const ease=turn*turn*(3-2*turn)
  yaw=vision.start+(vision.angle-vision.start)*ease
  pitch=vision.pitch+(-.065-vision.pitch)*ease
- const rush=reduced?0:Math.min(1,Math.max(0,elapsed-.53)/1.42)**2
+ // The lamp fails three times. She is never seen walking, only standing closer.
+ const cuts=[.62,1.12,1.6]
+ state.blink=!reduced&&cuts.some(c=>elapsed>c&&elapsed<c+.17)
+ const rush=reduced?0:[0,.3,.66,1][cuts.filter(c=>elapsed>c+.08).length]
  const offset=vision.distance-(vision.distance-.62)*rush
  figure={x:p.x+offset*vision.x,z:p.z+offset*vision.z}
  }

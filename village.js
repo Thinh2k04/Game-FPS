@@ -424,6 +424,13 @@ export function village(canvas,area='home'){
  mesh(arm,cube,wood,0,-1.34,-.145,.18,.66,.05).rotation.x=.38
  }
  }
+ // soft contact shadow so the figure stands on the floor
+ const pool=document.createElement('canvas');pool.width=pool.height=64
+ const ink=pool.getContext('2d'),soft=ink.createRadialGradient(32,32,2,32,32,32)
+ soft.addColorStop(0,'#000e');soft.addColorStop(1,'#0000');ink.fillStyle=soft;ink.fillRect(0,0,64,64)
+ const poolMap=new T.CanvasTexture(pool);resources.push(poolMap)
+ const shadow=new T.Mesh(new T.PlaneGeometry(1.5,1.1),new T.MeshBasicMaterial({map:poolMap,transparent:true,depthWrite:false}))
+ shadow.rotation.x=-Math.PI/2;scene.add(shadow)
  const aura=new T.PointLight(0xff1122,5,3);scene.add(aura);aura.position.y=1
 
  const marker=mesh(scene,new T.OctahedronGeometry(.038),gold,0,1,0,1,1.35,1)
@@ -441,7 +448,7 @@ export function village(canvas,area='home'){
  moon.intensity=(inside?.53:1.02)+flash
  sun.intensity=inside?.05:.8+flash
  sky.setHex(state.rite?0x823529:0x254457).multiplyScalar(1+flash*3)
- torch.intensity=state.dark||state.hide?0:state.vision?3.8:19*(ghost?.76+.22*Math.sin(t*5):1)
+ torch.intensity=state.dark||state.hide||state.blink?0:state.vision?2.6:19*(ghost?(inside?.4:.76)+.2*Math.sin(t*5):1)
  for(const d of doors){
  const eased=d.phase*d.phase*(3-2*d.phase)
  d.hinges[0].rotation.y=eased*Math.PI/2
@@ -451,7 +458,9 @@ export function village(canvas,area='home'){
  const v=Math.sin(t*12+flame.position.x)+.43*Math.sin(28*t)
  flame.scale.y=.045+.008*v;flame.rotation.z=.108*v;light.intensity=.5+v*.074
  }
- for(const b of bulbs)b.intensity=state.power?16+Math.sin(t*42):1.8
+ for(const b of bulbs)b.intensity=state.blink?0:state.vision?.7:state.power?16+Math.sin(t*42):1.8
+ if(state.blink){moon.intensity=.04;sun.intensity=0}else if(state.vision){moon.intensity*=.5;sun.intensity*=.6}
+ for(const l of lights)l.visible=!state.blink
  if(switchLight){switchLight.material=state.power?gold:red
  dial.visible=state.power;incense.visible=state.rite}
  water.position.y=.067+.018*Math.sin(t*1.7)
@@ -463,7 +472,9 @@ export function village(canvas,area='home'){
  lights.forEach((l,i)=>{l.position.copy(lamps[i]);l.lookAt(cam.position);l.children[0].position.z=.32})
  spirit.visible=!!ghost&&(state.vision||area==='home')
  man.visible=!!ghost&&!spirit.visible
- aura.intensity=ghost?(state.vision?.28:2.5):0
+ aura.intensity=man.visible?2.5:0
+ shadow.visible=spirit.visible
+ if(ghost)shadow.position.set(ghost.x,.075,ghost.z)
  if(ghost){
  spirit.position.set(ghost.x,.018*Math.sin(t*4),ghost.z)
  if(state.vision){
@@ -476,7 +487,9 @@ export function village(canvas,area='home'){
  lan.pose(jerk,Math.min(1,Math.max(.12,1.5-range*.13)),Math.min(1,Math.max(0,1.5-range*.3)),Math.sin(jerk*5))
  }
  const near=Math.hypot(p.x-ghost.x,p.z-ghost.z)
- lan.uniforms.level.value=(state.vision?1.5:Math.max(.42,1.5-near*.1)*(.82+.18*Math.sin(t*5)))*(state.dark?.4:1)+flash*.4
+ lan.uniforms.shade.value=state.vision?1:.78
+ lan.uniforms.tint.value.setHex(inside?0xffe2c0:0xd2e6ff)
+ lan.uniforms.level.value=(state.blink?0:state.vision?1.05:Math.max(.3,1.1-near*.09)*(.82+.18*Math.sin(t*5)))*(state.dark?.4:1)+flash*.4
  spirit.rotation.set(state.vision?0:.07,Math.atan2(cam.position.x-ghost.x,cam.position.z-ghost.z),state.vision?0:.04*Math.sin(Math.floor(t*9)/9*5),'YXZ')
  
  man.position.set(ghost.x,.065+.033*Math.cos(t*14),ghost.z)
