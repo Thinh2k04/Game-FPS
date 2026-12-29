@@ -20,16 +20,16 @@ float noise(vec2 p){
 }
 float cloud(vec2 p){return noise(p)*.52+noise(2.07*p)*.27+noise(4.08*p)*.14+noise(8.11*p)*.07;}
 void main(){
- vec2 uv=(vUv-anchor)*size+vec2(.817,.332);
- float wet=1.-smoothstep(.25,.325,uv.y);
+ vec2 uv=(vUv-anchor)*size+vec2(.716,.332);
+ float wet=.19*(1.-smoothstep(.16,.28,uv.y))*exp(-abs(uv.x-.705)*11.);
  vec2 rip=vec2(uv.x*36.,uv.y*225.-clock*1.85);
  uv.y+=wet*(noise(rip)-.5)*.014;
  uv.x+=wet*(noise(rip*.47+clock)-.5)*.009;
  vec3 c=texture2D(gate,uv).rgb;
  float w=1.+sin(clock*2.2)*.14+sin(clock*4.1)*.14+sin(clock*11.)*.025;
  for(int i=0;i<2;i++){
- vec2 d=(uv-vec2(.74+.154*float(i),.577))*vec2(1.77,1.);
- c+=vec3(1.,.025,.006)*(.032*w/(.055+dot(d,d)*130.));
+ vec2 d=(uv-vec2(.681+.026*float(i),.924-.276*float(i)))*vec2(1.21,3.7);
+ c+=vec3(.13,.74,.62)*(.016*w/(.07+dot(d,d)*75.));
  }
  vec2 mist=vec2(uv.x*6.-clock*.096,uv.y*19.+sin(clock*.27)*.36);
  float density=cloud(mist)*cloud(mist*.54-vec2(.28*clock,0.));
@@ -51,9 +51,9 @@ void main(){
  float blend=smoothstep(0.,.04,-p.y)*(1.-smoothstep(.04,.68,-p.y));
  c=mix(c,c*.13+reflectLan.rgb*vec3(.16,.25,.31),reflectLan.a*blend*.76);
  c*=1.-.78*exp(-r*r*17.);
- c+=vec3(.17,.28,.31)*pow(max(0.,waves),5.)*exp(-r*4.4)*flicker;
+
  // The bottom of the gown disappears in the water. Backlit mist wraps around the hem.
- float cutoff=smoothstep(-.005,.02,p.y+.013*waves);
+ float cutoff=smoothstep(-.005,.018,p.y+.004*waves);
  float haze=cloud(vec2(p.x*1.8+clock*.122,p.y*7.2+.1*sin(clock*.49)));
  vec3 fog=vec3(.047,.119,.143)*haze;
  c=c*(1.-ghost.a*cutoff)+cutoff*(ghost.rgb*.78+ghost.a*fog*.27);
@@ -74,7 +74,7 @@ export function stage(canvas,ui){
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;assets.push(tex)
  return tex
  }
- const gate=texture('courtyard'),lan=createLan(texture)
+ const gate=texture('block.png'),lan=createLan(texture)
  scene.add(lan.root)
  const uniforms={gate:{value:gate},clock:{value:0},light:{value:0},size:{value:new T.Vector2()},anchor:{value:new T.Vector2()}}
  const screen=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -139,7 +139,7 @@ export function stage(canvas,ui){
  if(seconds!==mark){
  mark=seconds
  if(movie||seconds%3===0)score(seconds,close?4:0,close&&t>=13,false,{title:!movie,range:close?4:99})
- if(seconds===1&&movie)cue('thunder')
+ if(seconds===1&&movie)cue('ring')
  if(movie){
  const fx={4:'knock',6:'fold',9:'door',11:'glimpse',13:'heart',14:'heart',15:'face',16:'thunder'}
  if(fx[seconds])cue(fx[seconds])
@@ -167,8 +167,8 @@ export function stage(canvas,ui){
  const zoom=start?1.01+.17*t/5.6:close?1.61+.91*shift:1.028+(reduced?0:.017*sinSlow(t))
  const aspect=1.777
  const bgH=Math.max(h*(small&&!movie?.72:1),w/aspect)*zoom,bgW=bgH*aspect
- const focus=movie?(start?(small?.56:.73)-.04*t:.5):(small?.67:.777)
- const fx=T.MathUtils.clamp(focus,1-.183*bgW/w,.817*bgW/w)
+ const focus=movie?(start?(small?.56:.73)-.04*t:.5):(small?.648:.725)
+ const fx=T.MathUtils.clamp(focus,1-.284*bgW/w,.716*bgW/w)
  const fy=small&&!movie?.495:T.MathUtils.clamp(.312,1-.668*bgH/h,.332*bgH/h)
  uniforms.anchor.value.set(fx,fy);uniforms.size.value.set(w/bgW,h/bgH)
  const walk=sinSlow(t)
@@ -181,11 +181,13 @@ export function stage(canvas,ui){
  if(close)camera.setViewOffset(w,h,0,-.028*h,w,h)
  const reach=close?smooth((t-13.05)/1.8):movie?0:.33*smooth((walk-.61)*3)
  const lift=close?smooth((t-11.76)/.93):movie?0:smooth((walk-.25)*2)
- lan.root.rotation.y=close?-.36*(1-shift)+.008:-.22+.18*Math.sin(t*.52)
+ lan.root.rotation.y=close?-.27*(1-shift)+.008:-.22+.18*Math.sin(t*.52)
  lan.pose(t,lift,reach,Math.sin(1.38*t))
+ lan.uniforms.level.value=(close?1:.72)+spark*.8
+ lan.uniforms.shade.value=close?.75:.5
+ lan.uniforms.tint.value.setHex(0xcfe6ea)
+ lan.uniforms.rim.value.setRGB(.05,.16,.16)
  key.intensity=close?1.95+spark:1.07+1.23*spark
- lan.uniforms.level.value=(close?1.25:.8)+spark*.9
- lan.uniforms.rim.value.setRGB(.5,.05,.025)
  uniforms.feet.value.set(px,py)
  uniforms.body.value.set(heroH/w,heroH/h)
  }
@@ -207,7 +209,7 @@ export function stage(canvas,ui){
  const cut=Math.min(...[0,5.6,10.5,15.64,19].map(at=>Math.abs(t-at)))
  veil.style.opacity=title?1:1-smooth(cut/.67)
  name.style.opacity=title?smooth((t-15.68)/.82)*smooth((19-t)/.55):0
- sub.textContent=t<5.6?'Mười hai năm trước, chị tôi biến mất.':letter?'Đêm qua, tôi nhận được thư chị.':t<14.3?'“An ơi… về nhà với chị.”':''
+ sub.textContent=t<5.6?'Tầng bốn chưa từng có phòng 404.':letter?'Vậy ai đã gửi thư từ căn phòng ấy?':t<14.3?'“An ơi… về nhà với chị.”':''
  sub.style.opacity=smooth((cut-.35)/.54)
  }
  }

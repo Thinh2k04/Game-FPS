@@ -1,14 +1,16 @@
-﻿import {village,homes} from './village'
+﻿import {apartment} from './apartment'
+import {blockSites} from './blockStory'
+import {village,homes} from './village'
 import {story,dolls} from './story'
 import {cue,score} from './audio'
-export const saveKey='ngoam-thread-v2',dollKey='ngoam-dolls'
+export const saveKey='ngoam-thread-v4',dollKey='ngoam-dolls'
 export function foundDolls(){
  try{return (JSON.parse(localStorage.getItem(dollKey))||[]).filter(i=>dolls[i])}catch{return []}
 }
 const powered=story.findIndex(row=>row[3]==='Mở hộp cầu dao'),lit=story.findIndex(row=>row[3]==='Châm lửa')
 // Encounters that take the camera. The timings match the cues in audio.js.
 const staged={glimpse:2.35,hang:2.5,fall:2.7}
-const sites={
+const sites={...blockSites,
  wellRope:[-8.8,6.6,.7],wellCradle:[-17.6,-11,.9],wellMirror:[17.6,-11,1.5],wellBones:[8.8,6.6,.6],wellLoom:[0,-6.6,1.5],wellDoor:[0,4.4,1.5],
  graveStone:[0,5,1.78],graveWest:[-15,2,1.8],graveEast:[10,-4,1.8],graveBack:[-5,-10,1.8],graveShrine:[3,-11,1.8],
  riverPier:[0,7,2],riverWest:[-13,3.43,1.73],riverBridge:[0,0,1.25],riverEast:[13,3.43,1.73],riverBell:[-1,-5,1.8],riverEnd:[0,-13,1.42],
@@ -66,11 +68,12 @@ export function run(canvas,index,ui){
  const taken=new Set(foundDolls())
  function update(){
  const [ch,key]=story[index]
- const realm=key.startsWith('grave')?'grave':key.startsWith('river')?'river':key.startsWith('well')&&key!=='well'?'well':key.startsWith('past')?'past':'home'
+ state.site=key
+ const realm=blockSites[key]?'block':key.startsWith('grave')?'grave':key.startsWith('river')?'river':key.startsWith('well')&&key!=='well'?'well':key.startsWith('past')?'past':'home'
  state.rite=index>lit
  if(realm!==area){
- view?.dispose();view=village(canvas,realm);nav=navigation(view.walls)
- const beside=area&&(realm==='home'||realm==='past')
+ view?.dispose();view=realm==='block'?apartment(canvas):village(canvas,realm);nav=navigation(view.walls)
+ const beside=area&&area!=='block'&&(realm==='home'||realm==='past')
  p.x=beside?-5:0;p.z=beside?7.4:realm==='well'?11:12.6
  view.straw.forEach((d,i)=>{if(taken.has(i))d.visible=false})
  watcher=null
@@ -113,7 +116,7 @@ export function run(canvas,index,ui){
  watcher=null;nextHaunt=Math.max(nextHaunt,t+24)
  cue(kind);scare=kind;shock=t+(kind==='face'?.61:kind==='blackout'?2.2:staged[kind]||1.7)
  if(kind==='hunt'||kind==='final'){
- const from=area==='river'?[{x:0,z:6},{x:-12,z:5},{x:0,z:-11}]:area==='grave'?[{x:0,z:0},{x:0,z:10},{x:12,z:-10}]:area==='well'?[{x:0,z:11},{x:-17.6,z:-11},{x:17.6,z:-11},{x:0,z:-6.6},{x:-17.6,z:11},{x:17.6,z:11}]:homes.map(([x,z])=>({x,z:z+6})).concat([{x:0,z:12},{x:-7,z:6}])
+ const from=area==='block'?[{x:0,z:-2},{x:0,z:-10},{x:0,z:10}]:area==='river'?[{x:0,z:6},{x:-12,z:5},{x:0,z:-11}]:area==='grave'?[{x:0,z:0},{x:0,z:10},{x:12,z:-10}]:area==='well'?[{x:0,z:11},{x:-17.6,z:-11},{x:17.6,z:-11},{x:0,z:-6.6},{x:-17.6,z:11},{x:17.6,z:11}]:homes.map(([x,z])=>({x,z:z+6})).concat([{x:0,z:12},{x:-7,z:6}])
  ghost=from.filter(a=>dist(a,p)>7).sort((a,b)=>dist(a,p)-dist(b,p))[0]
  until=t+(kind==='final'?60:30);way=null;nextSearch=0
  }
@@ -157,13 +160,16 @@ export function run(canvas,index,ui){
  function advance(){
  if(index===story.length-1){ui.end();return}
  const kind=story[index][5]
+ // Taking the punched ticket ends the chase before the second investigation.
+ if(story[index][1]==='riverEast'){ghost=null;way=null;until=0}
+ if(ui.standalone&&area==='block'&&!blockSites[story[index+1][1]]){ui.finishBlock();return}
  index++
- try{localStorage.setItem(saveKey,String(index))}catch{}
+ if(!ui.standalone)try{localStorage.setItem(saveKey,String(index))}catch{}
  update();ui.resume();scareNow(kind)
  }
  function interact(){
  if(game.paused||stopped)return
- if(state.hide){state.hide=false;cue('door');return}
+ if(state.hide){state.hide=false;way=null;if(ghost&&dist(ghost,p)>18){ghost.x=p.x;ghost.z=p.z+2;if(area==='block'){ghost.x=p.x+2;ghost.z=p.z}}cue('door');return}
  if(!nearby||state.vision||t<shock&&scare==='face')return
  if(nearby.hinges){
  nearby.open=true;cue('door');update();nearby=null
@@ -174,7 +180,7 @@ export function run(canvas,index,ui){
  }else if(nearby===target){
  game.paused=true;cue({letter:'fold',radio:'radio',well:'splash',wellBones:'splash',pastWell:'splash',riverBell:'toll',wellCradle:'lullaby',pastBed0:'lullaby'}[story[index][1]]||'page');reset();ui.read(index,advance)
  }else{
- state.hide=true;hid=t;safe=t+5.4;yaw=Math.PI;pitch=-.03;watcher=null;cue('door')
+ state.hide=true;hid=t;safe=t+5.4;yaw=area==='block'?Math.PI/2:Math.PI;pitch=-.03;watcher=null;cue('door')
  }
  }
  listen(window,'keydown',e=>{
@@ -235,10 +241,12 @@ export function run(canvas,index,ui){
  if(bob>step){step=bob+3.6;cue('step')}
  const inHome=area!=='home'&&area!=='past'?-1:homes.findIndex(([x,z])=>Math.abs(p.x-x)<5&&Math.abs(p.z-z)<4)
  nearby=view.doors.find(d=>!d.open&&dist(p,d)<2.1)
+ if(area==='block'&&target.x<-3&&p.x>=-2)nearby=null
  if(dist(p,target)<2.05&&(target.home==null||target.home===inHome&&view.doors[inHome].phase===1)){
  const [x,z]=homes[inHome]||[]
  if(inHome<0||((target.x-x>2.1)===(p.x-x>2.1))||Math.abs(p.z-z-.95)<1.55)nearby=target
  }
+ if(!nearby&&area==='block'&&p.x<-6.9&&(Math.abs(p.z+2.15)<1.28||Math.abs(p.z-1.15)<1.28))nearby={closet:true}
  if(!nearby)nearby=closets.find((c,i)=>i===inHome&&dist(c,p)<1.48)
  if(!nearby){
  const i=dolls.findIndex(([realm,x,z],i)=>realm===area&&!taken.has(i)&&dist(p,{x,z})<1.7)
@@ -247,11 +255,17 @@ export function run(canvas,index,ui){
  use.hidden=!nearby&&!state.hide
  use.textContent=(touch?'':'E · ')+(state.hide?'Ra khỏi tủ':nearby===target?story[index][3]:nearby?.hinges?'Mở cửa':nearby?.doll!=null?'Nhặt búp bê rơm':'Trốn trong tủ')
  const exiting=inHome>=0&&inHome!==target.home
- const aim=exiting?view.doors[inHome]:goal
+ let aim=exiting?view.doors[inHome]:goal
+ if(area==='block'){
+ const room=z=>z>0?4:-5
+ const leaving=p.x<-2.1&&(target.x>-2||room(target.z)!==room(p.z))
+ if(leaving)aim={x:-1.58,z:room(p.z)}
+ else if(target.x<-3&&p.x>=-2.1)aim={x:-2.4,z:room(target.z)}
+ }
  needle.style.transform='rotate('+(Math.atan2(aim.x-p.x,p.z-aim.z)-yaw)+'rad)'
  get('meters').textContent=(exiting?'Ra cửa · ':'')+Math.ceil(dist(p,aim))+' m'
  const ch=story[index][0]
- if(t>=music){score(Math.floor(music),ch,ghost,state.hide,{range:ghost?dist(p,ghost):99,inside:inHome>=0||area==='well'});music++}
+ if(t>=music){score(Math.floor(music),ch,ghost,state.hide,{range:ghost?dist(p,ghost):99,inside:inHome>=0||area==='well'||area==='block'});music++}
  if(t%23<dt&&t>1&&area!=='well')cue('thunder')
  if(ghost||t<shock||state.hide)nextHaunt=Math.max(nextHaunt,t+12)
  else if(t>nextHaunt&&!watcher)haunt(['behind','watch','watch','whisper','steps','knock','cry'][Math.floor(Math.random()*7)])
@@ -266,7 +280,7 @@ export function run(canvas,index,ui){
  const k=t-hid
  if(k>1&&k<4.9){
  const d=k<2.6?2.9-1.2*(k-1):.95
- ghost.x=p.x;ghost.z=p.z+d
+ ghost.x=area==='block'?p.x+d:p.x;ghost.z=area==='block'?p.z:p.z+d
  if(t>breath){breath=t+1.5;cue('breath',0)}
  if(t>beat){beat=t+.7;cue('heart')}
  }else{ghost.x=p.x;ghost.z=p.z+40}
@@ -286,7 +300,7 @@ export function run(canvas,index,ui){
  hud.classList.toggle('danger',!!ghost&&!state.hide)
  hud.classList.toggle('face',t<shock&&scare==='face')
  state.dark=t<shock&&scare==='blackout'
- get('warning').textContent=state.hide?(ghost?'Nín thở…':'Đã an toàn'):ghost?(area==='home'||area==='past'?'Chạy hoặc trốn trong tủ gỗ':area==='well'?'Chạy! Nó thuộc đường hơn bạn':'Chạy! Đừng để ông ta đến gần'):state.dark?'Đèn tắt rồi…':t<murmurEnd?murmur:''
+ get('warning').textContent=state.hide?(ghost?'Nín thở…':'Đã an toàn'):ghost?(area==='block'?'Trốn vào tủ áo hoặc chạy về thang máy':area==='home'||area==='past'?'Chạy hoặc trốn trong tủ gỗ':area==='well'?'Chạy! Nó thuộc đường hơn bạn':'Chạy! Đừng để ông ta đến gần'):state.dark?'Đèn tắt rồi…':t<murmurEnd?murmur:''
  let figure=ghost||(watcher?.set||watcher?.kind==='watch'?watcher:null)
  state.watched=!ghost&&!!figure
  state.vision=!!staged[scare]&&t<shock&&!!vision
@@ -309,6 +323,7 @@ export function run(canvas,index,ui){
  const offset=state.hang?Math.min(vision.distance,.9):fallen?vision.distance-(vision.distance-1.02)*rush:vision.distance-(vision.distance-.62)*rush
  figure={x:p.x+offset*vision.x,z:p.z+offset*vision.z}
  }
+ if(state.rebuild){state.rebuild=false;nav.rebuild()}
  view.render(p,yaw,pitch,figure,state,t,bob,goal===target?target:{...goal,y:1.65,z:goal.z+.25})
  }
  frame=requestAnimationFrame(loop)

@@ -1,4 +1,4 @@
-// Every sound is synthesised live, so there is nothing to download or license.
+﻿// Every sound is synthesised live, so there is nothing to download or license.
 // Signal path: voices -> (dry | reverb) -> master -> limiter.
 let ctx,master,hall,room,noise,beds,enabled=true,indoors=false
 const rnd=(a,b)=>a+Math.random()*(b-a)
@@ -196,6 +196,15 @@ const buzz=(at,pan=0)=>{
 const shake=pattern=>{try{navigator.vibrate?.(pattern)}catch{}}
 
 const cues={
+ ring(){
+ for(const offset of [0,.24,.52])for(const f of [784,983])tone({f,to:f*.98,at:offset,length:.46,level:.057,wet:.8,pan:-.48})
+ },
+ reply(){
+ for(const at of [0,.24,1.04,1.93,2.17,2.41]){
+ tone({f:184,to:76,at,length:.16,level:.4,wet:.85,pan:-.3})
+ air({at,f:1500,to:530,length:.09,level:.26,wet:.75})
+ }
+ },
  step(){footstep(.62*rnd(.8,1.15),rnd(-.12,.12),.12)},
  stalk(angle,range){
  const pan=Math.sin(angle),level=1.1/(1+range*.2)
@@ -281,7 +290,7 @@ export function cue(type,angle=0,range=0){
 // --- score -------------------------------------------------------------
 // A slow lullaby in a minor five-note mode. Each chapter shifts the root;
 // 0 is a rest, and wrong semitones creep in with the later chapters.
-const roots=[220,196,207.65,185,164.81,146.83,220,155.56,174.61]
+const roots=[130.81,220,196,207.65,185,164.81,146.83,220,155.56,174.61,164.81,146.83,130.81]
 const lullaby=[1,0,1.2,1.335,0,1.2,1,0,0,.89,1,0,0,0,1.5,0,1.335,1.2,0,1,.89,0,0,.75,0,0,0,0]
 const omens=[
  ()=>creak(0),

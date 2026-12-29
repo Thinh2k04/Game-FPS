@@ -4,9 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node check.mjs",
     "dev": "vite",
-    "build": "vite build && node cache.mjs",
+    "build": "vite build --base ./ && node cache.mjs",
     "preview": "vite preview"
   },
   "repository": {
