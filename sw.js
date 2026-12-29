@@ -1,0 +1,5 @@
+
+const key='ngoam-1798509754615'
+oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(["./","./192.png","./512.png","./app.webmanifest","./block.png","./brocade.png","./carving.webp","./courtyard.webp","./gate.webp","./index.html","./lan-body.webp","./lan-depth.png","./lan-head.webp","./lan.webp","./materials.webp","./memories.webp","./pottery.webp","./shrine.webp","./sisters.webp","./stationery.webp","./tenement.png","./assets/be-vietnam-pro-latin-500-normal-Dw5FC5br.woff2","./assets/be-vietnam-pro-vietnamese-500-normal-OvNia1WD.woff2","./assets/dancing-script-latin-600-normal-_n6fttm3.woff2","./assets/dancing-script-vietnamese-600-normal-C30jBDm1.woff2","./assets/index-5QCXGEsU.css","./assets/index-gSWzv52M.js","./assets/lora-latin-400-normal-CAoh3mrp.woff2","./assets/lora-vietnamese-400-normal-CFJmsVIJ.woff2"])).then(()=>skipWaiting()))
+onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('ngoam-')&&k!==key).map(k=>caches.delete(k)))).then(()=>clients.claim()))
+onfetch=e=>e.respondWith(caches.open(key).then(c=>c.match(e.request,{ignoreVary:true})).then(r=>r||fetch(e.request)))
