@@ -183,7 +183,27 @@ export function run(canvas,index,ui){
  state.hide=true;hid=t;safe=t+5.4;yaw=area==='block'?Math.PI/2:Math.PI;pitch=-.03;watcher=null;cue('door')
  }
  }
+ const captured=()=>document.pointerLockElement===canvas
+ game.captureMouse=()=>{
+  if(touch||game.paused||stopped||captured()||!canvas.requestPointerLock)return
+  // Browsers can deny capture after Esc. Drag and keyboard controls stay available.
+  try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
+ }
+ listen(document,'pointerlockchange',()=>{
+  reset()
+  if(captured()&&game.paused)document.exitPointerLock()
+ })
+ listen(document,'mousemove',e=>{
+  if(!captured()||game.paused)return
+  yaw+=e.movementX*.0026
+  pitch=Math.max(-1.1,Math.min(1.1,pitch-e.movementY*.0026))
+ })
+ listen(canvas,'contextmenu',e=>e.preventDefault())
+ listen(window,'mouseup',e=>{if(e.button===2)keys.delete('MouseForward')})
  listen(window,'keydown',e=>{
+ if(game.paused)return
+ if(!e.repeat&&e.code==='KeyJ'){reset();ui.journal();return}
+ if(!e.repeat&&e.code==='KeyM'){ui.mute();return}
  keys.add(e.code)
  if(!e.repeat&&e.code==='KeyE')interact()
  })
@@ -191,6 +211,13 @@ export function run(canvas,index,ui){
  listen(window,'keyup',e=>keys.delete(e.code))
  listen(window,'blur',reset)
  listen(canvas,'pointerdown',e=>{
+ if(game.paused)return
+ if(e.pointerType==='mouse'){
+  if(e.button===2){keys.add('MouseForward');return}
+  if(e.button!==0)return
+  if(captured()){interact();return}
+  game.captureMouse()
+ }
  canvas.setPointerCapture(e.pointerId)
  const data={id:e.pointerId,x:e.clientX,y:e.clientY}
  if(e.pointerType!=='mouse'&&data.x<innerWidth/2){
@@ -199,6 +226,7 @@ export function run(canvas,index,ui){
  }else look=data
  })
  listen(canvas,'pointermove',e=>{
+ if(captured())return
  if(e.pointerId===drag?.id){
  dx=(e.clientX-drag.x)/45;dy=(e.clientY-drag.y)/45
  const r=Math.max(1,Math.hypot(dx,dy))
@@ -231,7 +259,7 @@ export function run(canvas,index,ui){
  }
  const key=k=>Number(keys.has(k))
  yaw+=(key('ArrowRight')-key('ArrowLeft'))*dt*2.3
- const f=key('KeyW')+key('ArrowUp')-key('KeyS')-key('ArrowDown')-dy,r=key('KeyD')-key('KeyA')+dx
+ const f=Math.max(key('KeyW'),key('ArrowUp'),key('MouseForward'))-key('KeyS')-key('ArrowDown')-dy,r=key('KeyD')-key('KeyA')+dx
  const speed=state.hide||(vision&&t<shock&&staged[scare])?0:dt*(keys.has('ShiftLeft')||Math.hypot(dx,dy)>1.55?5:3.3)/Math.max(1,Math.hypot(f,r))
  const a=p.x+speed*(f*Math.sin(yaw)+r*Math.cos(yaw)),b=p.z+speed*(r*Math.sin(yaw)-f*Math.cos(yaw))
  const oldX=p.x,oldZ=p.z

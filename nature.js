@@ -1,4 +1,4 @@
-import * as T from 'three'
+﻿import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Sky, moon and vegetation. Leaves are painted on canvases once, then every
@@ -201,10 +201,14 @@ export function createNature({scene,area,atHome,homes,block,rand,resources}){
  transformed.x+=loose*gust*${(power*.8).toFixed(3)}*sin(clock*2.1+seed*1.7);
  #endif`)
  }
+ m.customProgramCacheKey=()=>along+power
  return m
  }
  const banana=leafy(bananaMap,.05),withered=leafy(bananaMap,.02,0x8a6238),frond=leafy(frondMap,.055)
  const spray=leafy(sprayMap,.05,0xffffff,'uv.y'),bambooLeaf=leafy(bambooMap,.07,0xffffff,'uv.y'),grass=leafy(grassMap,.09,0xffffff,'uv.y')
+ const fernMap=new T.TextureLoader().load('./undergrowth.png')
+ fernMap.colorSpace=T.SRGBColorSpace;fernMap.anisotropy=4;resources.push(fernMap)
+ const fern=leafy(fernMap,.045,0xb9ccc0,'uv.y')
  const solid=(map,color=0xffffff)=>new T.MeshLambertMaterial({map,color})
  const bark=solid(barkMap),deadBark=solid(barkMap,0x8b8a90),stem=solid(stemMap),ringed=solid(ringMap),culm=solid(ringMap,0x7d8a4c),bud=new T.MeshLambertMaterial({color:0x4a1626})
  // ---- instancing
@@ -306,11 +310,13 @@ export function createNature({scene,area,atHome,homes,block,rand,resources}){
  }
  for(let i=0;i<1750;i++){
  const x=R(-23,23),z=R(-17,17);if(abs(x)<1.75||abs(z-7)<1.75||!free(x,z)||abs(abs(x)-15)<1.7&&z>3&&z<7)continue
+ if(i%5===0)put(tuft,fern,x,-.045,z,1.1+.36*sin(i),.48+.18*cos(i*3),1.1,0,i*2.4)
  const s=R(.32,.78);put(tuft,grass,x,-.02,z,s*1.1,s*R(.65,1.15),s*1.1,0,rand()*6)
  }
  }else for(let i=0;i<520;i++){
  const x=R(-22,22),z=R(-17,17)
  if(area==='grave'?abs(x)<1.5:abs(x)<3.4||abs(z-4)<3)continue
+ if(i%6===0)put(tuft,fern,x,-.055,z,1.25,.53+.22*sin(i*2),1.2,0,i*2.4)
  const s=R(.4,.95);put(tuft,grass,x,-.04,z,s,s*R(.9,1.5),s,0,rand()*6)
  }
  // beyond the wall

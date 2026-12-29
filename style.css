@@ -61,3 +61,12 @@ summary{cursor:pointer;color:#e9cd9e}
 .caught.asLan{background:black url(/lan.webp) center/cover}
 .hud.hiding{background:repeating-linear-gradient(#060302fa 0 22px,#1a0e0899 24px,#0000 27px 58px,#060302fa 61px)}
 .hud.hiding #needle,.hud.hiding #meters{display:none}
+.folio{background:linear-gradient(100deg,#b19364,#e4d1a8 8%,#ddc699 80%,#b99b70);color:#352013;padding:20px;border:3px double #826344;box-shadow:inset 0 0 19px #58300940;font:16px/1.8 Lora,serif}
+.folio small{display:block;color:#793221;letter-spacing:.15em;border-bottom:1px solid #70462966;margin-bottom:12px}
+.records details{padding:12px 0;border-bottom:1px solid #a3876544}
+.records summary{cursor:pointer}
+.records small{color:#d3ad72;display:block;font-size:12px;margin-bottom:4px}
+.records details[open] summary{margin-bottom:16px}
+.records:empty:before{content:"Không tìm thấy tư liệu phù hợp."}
+.folio p{color:inherit;font:inherit}.records button{width:100%}.records summary small{display:inline-block;margin-right:12px}
+.records .folio small{color:#76361c}.returnShelf{position:sticky;bottom:0;background:#181d1e;border-color:#998160;box-shadow:0 4px 10px #0008}

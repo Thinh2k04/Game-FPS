@@ -1,13 +1,15 @@
-﻿import * as T from 'three'
+﻿import {balcony} from './balcony'
+import {offerings} from './offerings'
+import * as T from 'three'
 import {createLan} from './lan'
 import {cue} from './audio'
 import {prologue} from './blockStory'
 
 // Floor 4. Coordinates are metres, the open balcony runs along +X.
-export function apartment(canvas){
- const renderer=new T.WebGLRenderer({canvas,antialias:true})
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.3))
- renderer.toneMapping=T.ACESFilmicToneMapping
+export function apartment(canvas,sharedRenderer){
+ const renderer=sharedRenderer??new T.WebGLRenderer({canvas,antialias:true})
+ if(!sharedRenderer)renderer.setPixelRatio(Math.min(devicePixelRatio,1.3))
+ if(!sharedRenderer)renderer.toneMapping=T.ACESFilmicToneMapping
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.045,82)
  scene.background=new T.Color(0x081921)
  scene.fog=new T.FogExp2(0x15282a,.058)
@@ -24,6 +26,7 @@ export function apartment(canvas){
  const plaster=image('tenement.png',.017,.509,.47,.475)
  const iron=image('tenement.png',.511,.511,.477,.47)
  const floor=image('tenement.png',.011,.012,.477,.478)
+ for(const surface of [plaster,iron,floor]){surface.bumpMap=surface.map;surface.bumpScale=.008}
  floor.specular.setHex(0x555753)
  const lift=image('tenement.png',.51,.011,.479,.471)
  const wood=image('materials.webp',.68,.687,.30,.29)
@@ -175,14 +178,34 @@ export function apartment(canvas){
  solid(wood,-6.48,6.92,.55,.56,.56)
  box(0x8f2116,-6.48,.7,6.92,.51,.28,.412)
  box(black,-8.84,1.28,4,.65,.9,1.3)
- const tv=prop(cyan,-8.48,1.31,4,.05,.71,.97)
- const face=image('lan.webp')
+ const television=new T.ShaderMaterial({
+ uniforms:{film:{value:texture('lan.webp')},clock:{value:0},signal:{value:0}},
+ vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`
+ uniform sampler2D film;
+ uniform float clock,signal;
+ varying vec2 st;
+ void main(){
+  vec2 cell=floor(st*vec2(240.,176.));
+  float grain=fract(sin(dot(cell,vec2(41.23,73.71))+floor(clock*18.))*43758.55);
+  float band=exp(-abs(fract(st.y-clock*.25)-.5)*23.);
+  float line=.86+.14*sin(st.y*575.);
+  vec3 snow=vec3(.48,.61,.62)*(.16+.62*grain+.23*band);
+  vec3 tape=texture2D(film,st+vec2(.012*band,0.)).rgb;
+  float edge=1.-.93*dot(st-.5,st-.5);
+  gl_FragColor=vec4(mix(snow,tape*1.32+snow*.14,signal)*edge*line,1.);
+  #include <colorspace_fragment>
+ }`
+ })
+ prop(television,-8.48,1.31,4,.05,.71,.97)
  box(image('shrine.webp'),-9.28,1.82,-5,.11,1.94,2.36)
+ box(0x7c461c,-9.174,1.85,-5,.17,.884,1.118)
  box(image('sisters.webp'),-9.15,1.85,-5,.14,.81,1.04)
  for(const s of [-1,1]){
- box(0x8a160e,-8.72,1.08,-5+s*.76,.083,.48,.083)
- box(amber,-8.72,1.38,-5+s*.76,.031,.13,.031)
+ box(0x8a160e,-8.72,1.08,-5+s*.76,.043,.48,.043,0,0,0,round)
+ box(amber,-8.72,1.38,-5+s*.76,.017,.115,.017,0,0,0,new T.SphereGeometry(1,10,8))
  }
+ const ritual=offerings(scene,assets,true)
  const candles=light(0xff6025,-8.15,1.68,-5,3.6,4.5)
  for(const z of [11.8,6,1.18,-3.57,-8.21]){
  box(0x545449,-1.76,1.6,z,.083,3.2,.083,0,0,0,round)
@@ -190,18 +213,7 @@ export function apartment(canvas){
  }
  wallSign('KHU B · TẦNG 4',-1.82,2.22,5.62,1.01,.36)
  wallSign('GIỮ IM LẶNG',-1.84,1.78,-7.53,1.05,.32,'#792c1d')
- box(wood,1.64,1.32,6.46,.54,.093,.77)
- box(0x851a0c,1.81,1.68,6.46,.23,.68,.52)
- box(red,1.55,1.62,6.46,.083,.16,.094)
- light(0xff2910,1.23,1.57,6.46,4,3.6)
- for(const z of [-9,-3,3,8]){
- for(let i=0;i<2;i++){
- const x=1.42,z1=z+i*.46
- block(x,z1,.39,.39)
- box(0x6d4532,x,.17,z1,.177,.34,.177,0,0,0,round)
- for(let j=-3;j<=3;j++)box(0x1c4328,x+j*.027,.49,z1,.06,.41,.068,.5*Math.sin(j*4),j,.23*j)
- }
- }
+ const updateBalcony=balcony({box,texture,light,block,wood,assets})
  const steps=[]
  for(let j=0;j<14;j++){
  const o=prop(new T.MeshBasicMaterial({color:0x130901,transparent:true,opacity:.66}),.11*(-1)**j,.016,1-j*.436,.107,.006,.239)
@@ -258,9 +270,7 @@ export function apartment(canvas){
  box(0x373534,-1.598,1.29,10.31,.022,.023,.177)
  const bowls=image('pottery.webp')
  for(const s of [-1,1]){
- box(bowls,-8.625,.989,-5+s*.34,.105,.285,.105,0,0,0,round)
- box(bowls,1.55,1.44,6.46+s*.23,.063,.16,.063,0,0,0,round)
- for(let j=0;j<3;j++)box(0x9d4327,1.55,1.66,6.46+s*.23+j*.014,.004,.266,.004,j*.054)
+ box(bowls,-8.998,.956,-5+s*.573,.096,.23,.096,0,0,0,round)
  }
  for(let j=0;j<6;j++){
  const y=2.37+j*.046
@@ -298,21 +308,24 @@ export function apartment(canvas){
  if(!d.rec.off&&f>=.99){d.rec.off=true;state.rebuild=true}
  }
  steps.forEach((o,j)=>o.visible=power&&(rank>6||j<age*4))
- const pulse=!reduced&&(t%12.2<.15||t%12.2>.26&&t%12.2<.36)
+ const pulse=!state.film&&!reduced&&(t%12.2<.15||t%12.2>.26&&t%12.2<.36)
  const out=state.blink||state.dark
- const blink=!reduced&&rank===6&&age<2.8&&[0,.24,1.04,1.93,2.17,2.41].some(n=>age>n&&age<n+.13)
+ const blink=!state.film&&!reduced&&rank===6&&age<2.8&&[0,.24,1.04,1.93,2.17,2.41].some(n=>age>n&&age<n+.13)
  fixtures.forEach((lamp,i)=>{
  const on=!out&&!blink&&(!pulse||i!==2)&&(power||i!==3)
  lamp.visible=on;lights[i].intensity=on?(power?11:7.4):.02
  })
- tv.material=rank>=4?face:cyan
- torch.intensity=out?0:state.hide?1.5:state.vision?.57:8.6
+ television.uniforms.clock.value=reduced?0:t
+ television.uniforms.signal.value=rank>=4?1:0
+ torch.intensity=out?0:state.film?state.beam:state.hide?1.5:state.vision?.57:8.6
  house.intensity=out?.04:.65
  let apparition=ghost
  if(!ghost&&rank===0&&p.z>6&&t>1.2&&t<6.4)apparition={x:.26,z:-2}
- if(!ghost&&rank===6&&age>.96&&age<2.43&&p.x> -1.95)apparition={x:-.72,z:-4.83}
+ if(!state.film&&!ghost&&rank===6&&age>.96&&age<2.43&&p.x> -1.95)apparition={x:-.72,z:-4.83}
  girl.root.visible=!!apparition&&!out
  silhouette.visible=girl.root.visible&&!state.hang
+ updateBalcony(t,reduced)
+ ritual(t,true)
  candles.intensity=state.vision?.18:out?.41:3.6+.19*Math.sin(t*13)
  key.intensity=0
  if(apparition&&girl.root.visible){
@@ -333,6 +346,6 @@ export function apartment(canvas){
  },
  dispose(){
  scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose();if(o.isInstancedMesh)o.dispose()})
- assets.forEach(a=>a.dispose());girl.dispose();renderer.dispose()
+ assets.forEach(a=>a.dispose());girl.dispose();if(!sharedRenderer)renderer.dispose()
  }}
 }

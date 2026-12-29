@@ -1,4 +1,5 @@
-﻿import {createLan} from './lan'
+﻿import {offerings} from './offerings'
+import {createLan} from './lan'
 import * as T from 'three'
 import {dolls} from './story'
 import {createNature,moonDirection} from './nature'
@@ -42,7 +43,7 @@ export function village(canvas,area='home'){
  ctx.drawImage(image,s*(i%3+.035),s*(Math.floor(i/3)+.035),s*.93,s*.93,0,0,512,512)
  map.needsUpdate=true
  })
- return new T.MeshPhongMaterial({map,shininess:12,specular:i===4||i===6?0x505050:0x111111})
+ return new T.MeshPhongMaterial({map,bumpMap:map,bumpScale:i===0?.014:.006,shininess:12,specular:i===4||i===6?0x505050:0x111111})
  })
  image.src='./materials.webp'
  const [plaster,door,wood,grass,road,tile,floor,windowMat,altar]=tiles
@@ -101,7 +102,7 @@ export function village(canvas,area='home'){
  }
  const brass=new T.MeshPhongMaterial({color:0x7a4932,specular:0x85613d,shininess:26})
  const bronze=new T.MeshPhongMaterial({color:0x483224,specular:0xba8950,shininess:18})
- let incense,switchLight,dial
+ let incense,switchLight,dial,ritual
  const water=mesh(scene,cube,new T.MeshPhongMaterial({color:0x14303b,transparent:true,opacity:.71,shininess:60,specular:0x9aa5b2}),0,0,0,68,.05,54)
  water.visible=area!=='home'
  if(atHome){
@@ -207,6 +208,7 @@ export function village(canvas,area='home'){
  box(gold,x,2.56,z+.5,.09,.14,.09,0,0,0,ball)
  }
  // Offerings
+ ritual=offerings(scene,resources)
  const shrineMap=texture('shrine')
  const carving=new T.MeshPhongMaterial({map:shrineMap,bumpMap:shrineMap,bumpScale:.01,shininess:15})
  solid(wood,0,-10.31,2.8,2.86,.98)
@@ -454,6 +456,7 @@ export function village(canvas,area='home'){
  d.hinges[0].rotation.y=eased*Math.PI/2
  d.hinges[1].rotation.y=-eased*Math.PI/2
  }
+ ritual?.(t,state.rite||state.site==='altar')
  for(const {flame,light} of flames){
  const v=Math.sin(t*12+flame.position.x)+.43*Math.sin(28*t)
  flame.scale.y=.045+.008*v;flame.rotation.z=.108*v;light.intensity=.5+v*.074
@@ -462,7 +465,7 @@ export function village(canvas,area='home'){
  if(state.blink){moon.intensity=.04;sun.intensity=0}else if(state.vision){moon.intensity*=.5;sun.intensity*=.6}
  for(const l of lights)l.visible=!state.blink
  if(switchLight){switchLight.material=state.power?gold:red
- dial.visible=state.power;incense.visible=state.rite}
+ dial.visible=state.power;incense.visible=state.rite||state.site==='altar'}
  water.position.y=.067+.018*Math.sin(t*1.7)
  if(area==='well'){scene.fog.color.setHex(0x030607);moon.intensity=.28;sun.intensity=0}else scene.fog.color.setHex(area==='past'?0x1f1512:state.rite?0x3a1815:0x213e4d)
  scene.fog.density=area==='well'?.15:area==='past'?.055:area==='grave'?.063:area==='river'?.05:.036

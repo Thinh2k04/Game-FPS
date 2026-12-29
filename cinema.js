@@ -1,8 +1,25 @@
-﻿import * as T from 'three'
+﻿import {apartment} from './apartment'
+import * as T from 'three'
 import {createLan} from './lan'
 import {score,cue} from './audio'
 
-export const duration=19
+export const duration=52
+// Each shot ends at the start of the next one. The last cut returns to the menu.
+const shots=[
+ [0,'rain','Khu tập thể Bình An · Tháng Bảy, 1998'],
+ [5.6,'walk','Hai giờ mười ba. Nội đàm lại reo.'],
+ [11,'letter','Chị tôi mất tích từ mười hai năm trước.'],
+ [16,'door','Tầng bốn chưa từng có phòng 404.'],
+ [21,'altar','Vậy ai vừa thắp hương cho chị?'],
+ [26,'screen','Trên cuộn băng cũ, chị nhìn thẳng vào tôi.'],
+ [31,'pursuit','Tôi tắt máy. Tiếng chân vẫn đến gần.'],
+ [38,'silence','“Đừng quay lại.”'],
+ [40,'close','“An ơi… về nhà với chị.”'],
+ [45,'silence',''],
+ [47,'sting',''],
+ [48,'title','']
+]
+const effects={1:'thunder',4:'ring',6:'steps',9:'whisper',11:'fold',14:'splash',16:'reply',19:'door',21:'toll',25:'whisper',26:'radio',29:'cry',31:'steps',34:'heart',35:'heart',36:'glimpse',37:'blackout',39:'whisper',41:'heart',43:'heart',44:'heart',47:'face',48:'thunder'}
 const clamp=x=>Math.min(1,Math.max(0,x))
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const frag=`
@@ -114,6 +131,7 @@ export function stage(canvas,ui){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  const bufferSize=new T.Vector2()
  const roll=canvas.parentElement,veil=roll.querySelector('.veil'),sub=roll.querySelector('.subtitle'),name=roll.querySelector('.filmName')
+ let flat=null
  let frame,last=0,elapsed=0,mark=-1,w=0,h=0,finished=false
  function draw(ms){
  frame=requestAnimationFrame(draw)
@@ -132,29 +150,73 @@ export function stage(canvas,ui){
  const movie=ui.playing()&&elapsed<duration
  if(!movie&&!finished&&ui.playing()){finished=true;ui.end()}
  const t=elapsed,small=w/h<1
- const letter=movie&&t>=5.6&&t<10.5
- const close=movie&&t>=10.5&&t<15.64
- const title=movie&&t>=15.64
+ const i=movie?shots.findLastIndex(([at])=>at<=t):-1
+ const [at,shot,caption]=shots[i]||[0,'menu','']
+ const until=shots[i+1]?.[0]??duration
+ const age=t-at,progress=smooth(age/(until-at))
+ const letter=shot==='letter',sting=shot==='sting'
+ const close=shot==='close'||sting
+ const title=shot==='title'
+ const indoor=['walk','door','altar','screen','pursuit'].includes(shot)
  const seconds=Math.floor(t)
  if(seconds!==mark){
  mark=seconds
- if(movie||seconds%3===0)score(seconds,close?4:0,close&&t>=13,false,{title:!movie,range:close?4:99})
- if(seconds===1&&movie)cue('ring')
- if(movie){
- const fx={4:'knock',6:'fold',9:'door',11:'glimpse',13:'heart',14:'heart',15:'face',16:'thunder'}
- if(fx[seconds])cue(fx[seconds])
- }else if(seconds%15===9)cue('knock')
+ if(movie&&shot!=='silence'&&!sting)score(seconds,close?4:indoor?3:0,close||shot==='pursuit'&&age>3,false,{inside:indoor,range:close?2:6})
+ if(!movie&&seconds%3===0)score(seconds,0,false,false,{title:true,range:99})
+ if(movie&&effects[seconds])cue(effects[seconds],seconds===25?1.2:-1)
+ if(!movie&&seconds%15===9)cue('knock')
  }
- const spark=reduced?0:Math.max(0,1-Math.abs((t+12)%14-13.48)*4)
+ if(movie){
+ const cut=Math.min(age,until-t)
+ veil.style.opacity=title||shot==='silence'?1:sting&&!reduced?0:1-smooth(cut/(reduced?.85:.53))
+ name.style.opacity=title?smooth(age/.88)*smooth((duration-t)/.66):0
+ sub.textContent=caption
+ sub.style.opacity=smooth((cut-.23)/.46)*(close?1-smooth((age-3.5)/.58):1)
+ }
+ roll.classList.toggle('interior',letter||indoor||shot==='silence')
+ if((!movie||t>=38)&&flat){flat.dispose();flat=null}
+ if(shot==='silence'||title)return
+ if(indoor){
+ flat??=apartment(canvas,renderer)
+ const state={dt,film:true,low:0,site:'book',beam:1.4}
+ let x=0,z=10,yaw=0,pitch=0,ghost=null
+ if(shot==='walk'){
+ z=11.1-6.6*progress
+ yaw=-1.03*(1-smooth(age/2.5))
+ if(age>3.3&&age<4.5)ghost={x:-.76+1.34*(age-3.3),z:-3}
+ }else if(shot==='door'){
+ x=.34-.88*progress;z=-4.42-.58*progress;yaw=-1.33-.24*progress
+ pitch=.41-.51*progress
+ state.site=age<3?'gate404':'altar404'
+ state.beam=2
+ }else if(shot==='altar'){
+ x=-6.45-1.19*progress;z=-4.55-.45*progress;yaw=-1.42-.15*progress
+ pitch=.08-.19*progress;state.site='altar404';state.beam=.54
+ if(age>3.46&&age<4.29)ghost={x:x-.95,z:-5.46+.43*(age-3.46)}
+ }else if(shot==='screen'){
+ x=-6.2-1.45*progress;z=4.36-.36*progress;yaw=-1.42-.15*progress
+ pitch=-.14-.14*progress;state.site=age>2.6?'fuse':'tape';state.beam=.75
+ }else{
+ state.site='cabinet';z=9.8+2.65*progress
+ const distance=11-7*progress-(reduced?0:3.04*smooth((age-5.76)/.91))
+ if(age>2.68)ghost={x:.27*Math.sin(age*2),z:z-distance}
+ state.dark=!reduced&&age>4.65&&age<5.18
+ state.beam=2.6
+ }
+ renderer.toneMapping=T.ACESFilmicToneMapping
+ flat.render({x,z},yaw,pitch,ghost,state,t,reduced?0:t*3.5,null)
+ renderer.toneMapping=T.NoToneMapping
+ return
+ }
+ const spark=reduced?0:sting?.42:Math.max(0,1-Math.abs((t+12)%14-13.48)*4)
  uniforms.clock.value=t;uniforms.light.value=spark*1.56
- roll.classList.toggle('interior',letter)
  desk.visible=letter
  screen.visible=!letter
  lan.root.visible=!letter&&!title&&(close||!movie||t>3.8)
  camera.clearViewOffset()
  camera.rotation.set(0,0,0)
  if(letter){
- const push=(t-5.6)/4.9
+ const push=progress
  desk.rotation.z=-.03+push*.114
  camera.position.set(-.18+.44*push,.02,small?2.09/camera.aspect:2.32-.69*push)
  camera.rotation.y=.02
@@ -162,8 +224,8 @@ export function stage(canvas,ui){
  key.intensity=.18
  }else{
  const start=movie&&!close&&!title
- const shift=close?smooth((t-10.5)/4.85):0
- const rush=close&&!reduced?smooth((t-14.65)/.9):0
+ const shift=sting?1:close?progress:0
+ const rush=sting&&!reduced?smooth(age/.48):0
  const zoom=start?1.01+.17*t/5.6:close?1.61+.91*shift:1.028+(reduced?0:.017*sinSlow(t))
  const aspect=1.777
  const bgH=Math.max(h*(small&&!movie?.72:1),w/aspect)*zoom,bgW=bgH*aspect
@@ -179,8 +241,8 @@ export function stage(canvas,ui){
  camera.position.set(0,close?1.536:.123,z)
  camera.setViewOffset(w,h,(.5-px)*w,(py-.5)*h,w,h)
  if(close)camera.setViewOffset(w,h,0,-.028*h,w,h)
- const reach=close?smooth((t-13.05)/1.8):movie?0:.33*smooth((walk-.61)*3)
- const lift=close?smooth((t-11.76)/.93):movie?0:smooth((walk-.25)*2)
+ const reach=sting?1:close?smooth((age-2.8)/1.8):movie?0:.33*smooth((walk-.61)*3)
+ const lift=sting?1:close?smooth((age-1.26)/.93):movie?0:smooth((walk-.25)*2)
  lan.root.rotation.y=close?-.27*(1-shift)+.008:-.22+.18*Math.sin(t*.52)
  lan.pose(t,lift,reach,Math.sin(1.38*t))
  lan.uniforms.level.value=(close?1:.72)+spark*.8
@@ -205,17 +267,10 @@ export function stage(canvas,ui){
  lan.root.visible=false
  }
  renderer.render(scene,camera)
- if(movie){
- const cut=Math.min(...[0,5.6,10.5,15.64,19].map(at=>Math.abs(t-at)))
- veil.style.opacity=title?1:1-smooth(cut/.67)
- name.style.opacity=title?smooth((t-15.68)/.82)*smooth((19-t)/.55):0
- sub.textContent=t<5.6?'Tầng bốn chưa từng có phòng 404.':letter?'Vậy ai đã gửi thư từ căn phòng ấy?':t<14.3?'“An ơi… về nhà với chị.”':''
- sub.style.opacity=smooth((cut-.35)/.54)
- }
  }
  function sinSlow(t){return .5+.5*Math.sin(t*.56)}
  frame=requestAnimationFrame(draw)
- return ()=>{cancelAnimationFrame(frame);lan.dispose();portrait.dispose()
+ return ()=>{cancelAnimationFrame(frame);flat?.dispose();lan.dispose();portrait.dispose()
  scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
  assets.forEach(a=>a.dispose());renderer.dispose()}
 }
